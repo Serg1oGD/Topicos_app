@@ -11,11 +11,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as AppleeAuthentication from 'expo-apple-authentication';
+import { useGoogleAuth } from '../../services/authGoogle';
+import { signInWithApple } from '../../services/authApple';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const { promptGoogleSignIn, isReady } = useGoogleAuth();
 
   const handleLogin = () => {
     // Redirigir al Dashboard principal
@@ -85,12 +89,17 @@ export default function LoginScreen() {
           </View>
 
           {/* Botones Sociales */}
-          <TouchableOpacity style={styles.socialButton}>
+          <TouchableOpacity style={styles.socialButton} disabled={!isReady} onPress={() =>promptGoogleSignIn()}>
             <Ionicons name="logo-google" size={20} color="#DB4437" style={styles.socialIcon} />
             <Text style={styles.socialButtonText}>Continuar con Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.socialButton}>
+          <TouchableOpacity
+            style={styles.socialButton}
+            onPress={async () => {
+              await signInWithApple();
+            }}
+          >
             <Ionicons name="logo-apple" size={20} color="#000000" style={styles.socialIcon} />
             <Text style={styles.socialButtonText}>Continuar con Apple</Text>
           </TouchableOpacity>
