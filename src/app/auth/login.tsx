@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as AppleeAuthentication from 'expo-apple-authentication';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useGoogleAuth } from '../../services/authGoogle';
 import { signInWithApple } from '../../services/authApple';
 
@@ -23,7 +23,7 @@ export default function LoginScreen() {
 
   const handleLogin = () => {
     // Redirigir al Dashboard principal
-    router.replace('/tabs/home');
+    router.replace('./tabs');
   };
 
   return (
@@ -89,7 +89,11 @@ export default function LoginScreen() {
           </View>
 
           {/* Botones Sociales */}
-          <TouchableOpacity style={styles.socialButton} disabled={!isReady} onPress={() =>promptGoogleSignIn()}>
+          <TouchableOpacity 
+            style={[styles.socialButton, !isReady && styles.disabledButton]} 
+            disabled={!isReady} 
+            onPress={() => promptGoogleSignIn()}
+          >
             <Ionicons name="logo-google" size={20} color="#DB4437" style={styles.socialIcon} />
             <Text style={styles.socialButtonText}>Continuar con Google</Text>
           </TouchableOpacity>
@@ -98,6 +102,7 @@ export default function LoginScreen() {
             style={styles.socialButton}
             onPress={async () => {
               await signInWithApple();
+              router.replace('./tabs');
             }}
           >
             <Ionicons name="logo-apple" size={20} color="#000000" style={styles.socialIcon} />
@@ -108,7 +113,7 @@ export default function LoginScreen() {
         {/* Footer / Enlace a Registro */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>¿No tienes cuenta? </Text>
-          <Pressable onPress={() => router.push('/auth/register')}>
+          <Pressable onPress={() => router.push('/auth/register' as any)}>
             <Text style={styles.linkText}>Regístrate</Text>
           </Pressable>
         </View>
@@ -173,7 +178,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   primaryButton: {
-    backgroundColor: '#5E42E2', // Color púrpura principal
+    backgroundColor: '#5E42E2',
     borderRadius: 12,
     height: 52,
     justifyContent: 'center',
@@ -214,6 +219,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     height: 50,
     marginBottom: 12,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   socialIcon: {
     marginRight: 10,

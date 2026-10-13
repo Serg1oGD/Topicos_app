@@ -1,163 +1,175 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Image,
+  ActivityIndicator,
+  FlatList,
   SafeAreaView,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { auth } from '../../services/firebaseConfig';
+import {
+  getUserFinancialSummary,
+  Transaction,
+} from '../../services/firestoreService';
+import { useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
 
 export default function HomeScreen() {
-  const [showBalance, setShowBalance] = useState(true);
+  const [balance, setBalance] = useState(0);
+  const [totalIncome, setTotalIncome] = useState(0);
+  const [totalExpense, setTotalExpense] = useState(0);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        loadFinancialData(currentUser.uid);
+      } else {
+        setLoading(false);
+      }
+    }, [])
+  );
+
+  const loadFinancialData = async (uid: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const summary = await getUserFinancialSummary(currentUser.uid);
+      setBalance(summary.balance);
+      setTotalIncome(summary.totalIncome);
+      setTotalExpense(summary.totalExpense);
+      setTransactions(summary.recentTransactions);
+    } catch (error) {
+      console.error('Error al cargar datos del dashboard:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loaderContainer}>
+        <ActivityIndicator size="large" color="#5E42E2" />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-        {/* 1. Header con Saludo, Avatar y Notificaciones */}
-        <View style={styles.headerContainer}>
-          <View style={styles.userInfo}>
-            <Image
-              source={{ uri: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150' }}
-              style={styles.avatar}
-            />
-            <Text style={styles.greeting}>¡Hola, Nadia!</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.notificationButton}
-            onPress={() => router.push('/alerts')}
-          >
-            <Ionicons name="notifications-outline" size={22} color="#1C1C1E" />
-          </TouchableOpacity>
-        </View>
-
-        {/* 2. Tarjeta Principal de Saldo Morada */}
-        <View style={styles.balanceCard}>
-          <View style={styles.balanceHeader}>
-            <Text style={styles.balanceTitle}>Saldo disponible</Text>
-            <TouchableOpacity onPress={() => setShowBalance(!showBalance)}>
-              <Ionicons
-                name={showBalance ? 'eye-outline' : 'eye-off-outline'}
-                size={20}
-                color="#FFFFFF"
-              />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.balanceAmount}>
-            {showBalance ? '$2,800.00' : '••••••••'}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.welcomeText}>Hola,</Text>
+          <Text style={styles.userName}>
+            {auth.currentUser?.displayName || auth.currentUser?.email || 'Usuario'}
           </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.profileButton}
+          onPress={() => router.push('/settings' as any)}
+        >
+          <Ionicons name="person-outline" size={22} color="#5E42E2" />
+        </TouchableOpacity>
+      </View>
 
-          {/* Subcard de Ingresos y Gastos */}
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
+      {/* Tarjeta de Balance General */}
+      <View style={styles.balanceCard}>
+        <Text style={styles.balanceLabel}>Balance Total</Text>
+        <Text style={styles.balanceAmount}>
+          ${balance.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+        </Text>
+
+        <View style={styles.rowStats}>
+          <View style={styles.statItem}>
+            <View style={[styles.statIconBox, { backgroundColor: 'rgba(52, 199, 89, 0.15)' }]}>
+              <Ionicons name="arrow-down-outline" size={16} color="#34C759" />
+            </View>
+            <View>
               <Text style={styles.statLabel}>Ingresos</Text>
-              <Text style={styles.incomeText}>$8,000.00</Text>
+              <Text style={styles.statIncomeValue}>
+                +${totalIncome.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+              </Text>
             </View>
+          </View>
 
-            <View style={styles.statDivider} />
+          <View style={styles.statDivider} />
 
-            <View style={styles.statBox}>
+          <View style={styles.statItem}>
+            <View style={[styles.statIconBox, { backgroundColor: 'rgba(255, 59, 48, 0.15)' }]}>
+              <Ionicons name="arrow-up-outline" size={16} color="#FF3B30" />
+            </View>
+            <View>
               <Text style={styles.statLabel}>Gastos</Text>
-              <Text style={styles.expenseText}>$5,200.00</Text>
+              <Text style={styles.statExpenseValue}>
+                -${totalExpense.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+              </Text>
             </View>
           </View>
         </View>
+      </View>
 
-        {/* 3. Sección Gastos por Categoría */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Gastos por categoría</Text>
-          <TouchableOpacity style={styles.dropdownButton}>
-            <Text style={styles.dropdownText}>Este mes</Text>
-            <Ionicons name="chevron-down-outline" size={14} color="#8E8E93" />
-          </TouchableOpacity>
-        </View>
+      {/* Sección de Movimientos Recientes */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Movimientos Recientes</Text>
+        <TouchableOpacity onPress={loadFinancialData}>
+          <Ionicons name="reload-outline" size={18} color="#5E42E2" />
+        </TouchableOpacity>
+      </View>
 
-        <View style={styles.categoryCard}>
-          {/* Simulación Gráfica de Donut / Leyendas */}
-          <View style={styles.chartContainer}>
-            <View style={styles.donutChart}>
-              <Text style={styles.donutTotal}>$5,200</Text>
-              <Text style={styles.donutSubtext}>Total</Text>
-            </View>
-
-            {/* Lista de Porcentajes */}
-            <View style={styles.legendContainer}>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: '#FF3B30' }]} />
-                <Text style={styles.legendName}>Alimentación</Text>
-                <Text style={styles.legendPercent}>35%</Text>
-              </View>
-
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: '#5856D6' }]} />
-                <Text style={styles.legendName}>Transporte</Text>
-                <Text style={styles.legendPercent}>20%</Text>
-              </View>
-
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: '#FF9500' }]} />
-                <Text style={styles.legendName}>Entretenimiento</Text>
-                <Text style={styles.legendPercent}>15%</Text>
-              </View>
-
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: '#34C759' }]} />
-                <Text style={styles.legendName}>Escuela</Text>
-                <Text style={styles.legendPercent}>10%</Text>
-              </View>
-
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: '#007AFF' }]} />
-                <Text style={styles.legendName}>Servicios</Text>
-                <Text style={styles.legendPercent}>10%</Text>
-              </View>
-
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: '#AF52DE' }]} />
-                <Text style={styles.legendName}>Otros</Text>
-                <Text style={styles.legendPercent}>5%</Text>
-              </View>
-            </View>
+      <FlatList
+        data={transactions}
+        keyExtractor={(item) => item.id || Math.random().toString()}
+        contentContainerStyle={styles.listContainer}
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="wallet-outline" size={48} color="#C7C7CC" />
+            <Text style={styles.emptyText}>No hay transacciones registradas aún.</Text>
+            <Text style={styles.emptySubtext}>Tus gastos e ingresos aparecerán aquí.</Text>
           </View>
-        </View>
-
-        {/* 4. Botones de Acción Rápida */}
-        <View style={styles.quickActionsContainer}>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => router.push('/add-expense')}
-          >
-            <View style={[styles.actionIconContainer, { backgroundColor: '#FFE5E5' }]}>
-              <Ionicons name="add" size={24} color="#FF3B30" />
+        }
+        renderItem={({ item }) => {
+          const isIncome = item.type === 'income';
+          return (
+            <View style={styles.transactionItem}>
+              <View
+                style={[
+                  styles.transactionIconBox,
+                  { backgroundColor: isIncome ? 'rgba(52, 199, 89, 0.1)' : 'rgba(255, 59, 48, 0.1)' },
+                ]}
+              >
+                <Ionicons
+                  name={isIncome ? 'arrow-down-left' : 'arrow-up-right'}
+                  size={20}
+                  color={isIncome ? '#34C759' : '#FF3B30'}
+                />
+              </View>
+              <View style={styles.transactionDetails}>
+                <Text style={styles.transactionTitle}>{item.title}</Text>
+                <Text style={styles.transactionCategory}>{item.category}</Text>
+              </View>
+              <Text
+                style={[
+                  styles.transactionAmount,
+                  { color: isIncome ? '#34C759' : '#1C1C1E' },
+                ]}
+              >
+                {isIncome ? '+' : '-'}${item.amount.toFixed(2)}
+              </Text>
             </View>
-            <Text style={styles.actionText}>Agregar{"\n"}gasto</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => router.push('/add-income')}
-          >
-            <View style={[styles.actionIconContainer, { backgroundColor: '#E5F9ED' }]}>
-              <Ionicons name="add" size={24} color="#34C759" />
-            </View>
-            <Text style={styles.actionText}>Agregar{"\n"}ingreso</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => router.push('/ai-assistant')}
-          >
-            <View style={[styles.actionIconContainer, { backgroundColor: '#EFEBFD' }]}>
-              <Ionicons name="sparkles" size={22} color="#5E42E2" />
-            </View>
-            <Text style={styles.actionText}>Asistente{"\n"}IA</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+          );
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -166,34 +178,31 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
-  },
-  scrollContainer: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
+    paddingTop: 16,
   },
-  headerContainer: {
+  loaderContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 20,
   },
-  userInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  welcomeText: {
+    fontSize: 14,
+    color: '#8E8E93',
   },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    marginRight: 12,
-  },
-  greeting: {
-    fontSize: 18,
+  userName: {
+    fontSize: 20,
     fontWeight: 'bold',
     color: '#1C1C1E',
   },
-  notificationButton: {
+  profileButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -204,171 +213,129 @@ const styles = StyleSheet.create({
     borderColor: '#E5E5EA',
   },
   balanceCard: {
-    backgroundColor: '#5E42E2', // Púrpura principal
+    backgroundColor: '#5E42E2',
     borderRadius: 20,
-    padding: 20,
+    padding: 24,
     marginBottom: 24,
     shadowColor: '#5E42E2',
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowRadius: 15,
+    elevation: 8,
   },
-  balanceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  balanceTitle: {
-    color: '#E0D9FA',
-    fontSize: 13,
-    fontWeight: '500',
+  balanceLabel: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.8)',
+    marginBottom: 6,
   },
   balanceAmount: {
-    color: '#FFFFFF',
     fontSize: 32,
     fontWeight: 'bold',
-    marginVertical: 12,
+    color: '#FFFFFF',
+    marginBottom: 20,
   },
-  statsRow: {
+  rowStats: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    marginTop: 4,
+    padding: 12,
+    justifyContent: 'space-around',
+    alignItems: 'center',
   },
-  statBox: {
-    flex: 1,
+  statItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  statIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   statDivider: {
     width: 1,
+    height: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    marginHorizontal: 12,
   },
   statLabel: {
-    color: '#E0D9FA',
     fontSize: 11,
-    marginBottom: 2,
+    color: 'rgba(255, 255, 255, 0.8)',
   },
-  incomeText: {
+  statIncomeValue: {
+    fontSize: 14,
+    fontWeight: '600',
     color: '#34C759',
-    fontSize: 15,
-    fontWeight: 'bold',
   },
-  expenseText: {
-    color: '#FF6B6B',
-    fontSize: 15,
-    fontWeight: 'bold',
+  statExpenseValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFB3B0',
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#1C1C1E',
   },
-  dropdownButton: {
+  listContainer: {
+    paddingBottom: 20,
+  },
+  transactionItem: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#EFEFF4',
   },
-  dropdownText: {
-    fontSize: 12,
-    color: '#8E8E93',
-    marginRight: 4,
-  },
-  categoryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: '#F2F2F7',
-  },
-  chartContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  donutChart: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    borderWidth: 8,
-    borderColor: '#5E42E2',
+  transactionIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginRight: 12,
   },
-  donutTotal: {
+  transactionDetails: {
+    flex: 1,
+  },
+  transactionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginBottom: 2,
+  },
+  transactionCategory: {
+    fontSize: 12,
+    color: '#8E8E93',
+  },
+  transactionAmount: {
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 40,
+  },
+  emptyText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#8E8E93',
+    marginTop: 12,
+  },
+  emptySubtext: {
     fontSize: 13,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-  },
-  donutSubtext: {
-    fontSize: 10,
-    color: '#8E8E93',
-  },
-  legendContainer: {
-    flex: 1,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  legendName: {
-    flex: 1,
-    fontSize: 12,
-    color: '#1C1C1E',
-  },
-  legendPercent: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8E8E93',
-  },
-  quickActionsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  actionButton: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    marginHorizontal: 4,
-    borderWidth: 1,
-    borderColor: '#F2F2F7',
-  },
-  actionIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1C1C1E',
-    textAlign: 'center',
+    color: '#C7C7CC',
+    marginTop: 4,
   },
 });
