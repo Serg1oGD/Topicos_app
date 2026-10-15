@@ -14,7 +14,7 @@ export function useGoogleAuth() {
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     iosClientId: 'TU_IOS_CLIENT_ID.apps.googleusercontent.com',
     androidClientId: 'TU_ANDROID_CLIENT_ID.apps.googleusercontent.com',
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+    webClientId: '192295271683-17pkolo6pmu9cn57gh53tm457ifbru69.apps.googleusercontent.com',
     redirectUri: makeRedirectUri({
       scheme: 'controlfin',
     }),

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
+  Alert,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -10,10 +11,13 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Platform,
 } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../../services/firebaseConfig';
 import { useGoogleAuth } from '../../services/authGoogle';
-import { signInWithApple } from '../../services/authApple';
+import { handleAppleSignIn } from '../../services/authApple';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -21,9 +25,21 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const { promptGoogleSignIn, isReady } = useGoogleAuth();
 
-  const handleLogin = () => {
-    // Redirigir al Dashboard principal
-    router.replace('./tabs');
+  // Autenticación con Correo y Contraseña en Firebase
+  const handleLogin = async () => {
+    if (!email.trim() || !password.trim()) {
+      Alert.alert('Campos vacíos', 'Por favor ingresa tu correo y contraseña.');
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      // Redirigir al Dashboard principal usando ruta absoluta
+      router.replace('/tabs/home' as any);
+    } catch (error: any) {
+      console.error('Error de autenticación:', error);
+      Alert.alert('Error al iniciar sesión', 'Credenciales incorrectas o usuario no encontrado.');
+    }
   };
 
   return (
@@ -42,7 +58,7 @@ export default function LoginScreen() {
             <Ionicons name="mail-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
-              placeholder="nadia@email.com"
+              placeholder="tucorreo@email.com"
               placeholderTextColor="#B0B0B7"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -98,16 +114,17 @@ export default function LoginScreen() {
             <Text style={styles.socialButtonText}>Continuar con Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.socialButton}
-            onPress={async () => {
-              await signInWithApple();
-              router.replace('./tabs');
-            }}
-          >
-            <Ionicons name="logo-apple" size={20} color="#000000" style={styles.socialIcon} />
-            <Text style={styles.socialButtonText}>Continuar con Apple</Text>
-          </TouchableOpacity>
+          {Platform.OS === 'ios' && (
+            <TouchableOpacity
+              style={styles.socialButton}
+              onPress={async () => {
+                await handleAppleSignIn();
+              }}
+            >
+              <Ionicons name="logo-apple" size={20} color="#000000" style={styles.socialIcon} />
+              <Text style={styles.socialButtonText}>Continuar con Apple</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Footer / Enlace a Registro */}
