@@ -77,19 +77,6 @@ export async function getUserTransactions(userId: string, maxItems = 50): Promis
     throw error;
   }
 }
-
-/**
- * Elimina una transacción por su ID
- */
-export async function deleteTransaction(transactionId: string) {
-  try {
-    await deleteDoc(doc(db, 'transactions', transactionId));
-  } catch (error) {
-    console.error('Error al eliminar transacción:', error);
-    throw error;
-  }
-}
-
 // ==========================================
 // 2. RESUMEN Y BALANCE GENERAL
 // ==========================================
@@ -124,4 +111,38 @@ export async function getUserFinancialSummary(userId: string) {
     console.error('Error al calcular resumen financiero:', error);
     throw error;
   }
+}
+
+// Eliminar Tracciones
+export async function deleteTransaction(transactionId: string): Promise<void> {
+  try{
+    const docRef = doc(db, 'transactions', transactionId);
+    await deleteDoc(docRef);
+  }catch (error) {
+    console.error('Error al eliminar la transacción: ', error);
+    throw error;
+  }
+}
+
+export async function setCategoryBudget(userId: string, category: string, limit: number): Promise<void> {
+  const q = query(
+    collection(db, 'budgets'),
+    where('userId', '==', userId),
+    where('category', '==', category)
+  );
+  const snapshot = await getDocs(q);
+
+  if (!snapshot.empty) {
+    const docId = snapshot.docs[0].id;
+    await updateDoc(doc(db, 'budgets', docId), { limit });
+  } else {
+    await addDoc(collection(db, 'budgets'), { userId, category, limit });
+  }
+}
+
+// Obtener presupuestos del usuario
+export async function getUserBudgets(userId: string): Promise<Budget[]> {
+  const q = query(collection(db, 'budgets'), where('userId', '==', userId));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Budget[];
 }

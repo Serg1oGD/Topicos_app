@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
 import { auth } from '../../services/firebaseConfig';
 
 export default function RegisterScreen() {
@@ -48,6 +48,8 @@ export default function RegisterScreen() {
       await updateProfile(userCredential.user, {
         displayName: name.trim(),
       });
+
+      await sendEmailVerification(userCredential.user);
 
       Alert.alert('¡Cuenta creada!', 'Tu cuenta ha sido registrada con éxito.');
       

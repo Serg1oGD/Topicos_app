@@ -1,372 +1,182 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   SafeAreaView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-
-// Tipos para las transacciones
-type TransactionType = 'expense' | 'income';
-
-interface Transaction {
-  id: string;
-  concept: string;
-  category: string;
-  date: string;
-  amount: number;
-  type: TransactionType;
-  icon: keyof typeof Ionicons.glyphMap;
-  iconColor: string;
-}
-
-// Datos de ejemplo basados en el mockup
-const TRANSACTIONS_DATA: Transaction[] = [
-  {
-    id: '1',
-    concept: 'Comida',
-    category: 'Alimentación',
-    date: '30 sep 2026',
-    amount: -150.0,
-    type: 'expense',
-    icon: 'restaurant-outline',
-    iconColor: '#FF3B30',
-  },
-  {
-    id: '2',
-    concept: 'Uber',
-    category: 'Transporte',
-    date: '30 sep 2026',
-    amount: -120.0,
-    type: 'expense',
-    icon: 'car-outline',
-    iconColor: '#5856D6',
-  },
-  {
-    id: '3',
-    concept: 'Sueldo',
-    category: 'Ingresos',
-    date: '29 sep 2026',
-    amount: 8000.0,
-    type: 'income',
-    icon: 'cash-outline',
-    iconColor: '#34C759',
-  },
-  {
-    id: '4',
-    concept: 'Netflix',
-    category: 'Entretenimiento',
-    date: '28 sep 2026',
-    amount: -199.0,
-    type: 'expense',
-    icon: 'tv-outline',
-    iconColor: '#FF9500',
-  },
-  {
-    id: '5',
-    concept: 'Luz',
-    category: 'Servicios',
-    date: '25 sep 2026',
-    amount: -350.0,
-    type: 'expense',
-    icon: 'flash-outline',
-    iconColor: '#007AFF',
-  },
-  {
-    id: '6',
-    concept: 'Universidad',
-    category: 'Escuela',
-    date: '20 sep 2026',
-    amount: -1200.0,
-    type: 'expense',
-    icon: 'school-outline',
-    iconColor: '#34C759',
-  },
-  {
-    id: '7',
-    concept: 'Cine',
-    category: 'Entretenimiento',
-    date: '18 sep 2026',
-    amount: -250.0,
-    type: 'expense',
-    icon: 'film-outline',
-    iconColor: '#FF9500',
-  },
-];
+import { auth } from '../../services/firebaseConfig';
+import {
+  deleteTransaction,
+  getUserTransactions,
+  Transaction,
+} from '../../services/firestoreService';
 
 export default function TransactionsScreen() {
-  const [activeFilter, setActiveFilter] = useState<'all' | 'expense' | 'income'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [loading, setLoading] = useState(true);
 
-  // Filtrar transacciones por búsqueda y pestaña activa
-  const filteredTransactions = TRANSACTIONS_DATA.filter((item) => {
-    const matchesFilter =
-      activeFilter === 'all'
-        ? true
-        : activeFilter === 'expense'
-        ? item.type === 'expense'
-        : item.type === 'income';
+  const fetchTransactions = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
 
-    const matchesSearch =
-      item.concept.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.category.toLowerCase().includes(searchQuery.toLowerCase());
+    try {
+      setLoading(true);
+      const data = await getUserTransactions(currentUser.uid, 100);
+      setTransactions(data);
+    } catch (error) {
+      console.error('Error al obtener movimientos:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return matchesFilter && matchesSearch;
-  });
+  useFocusEffect(
+    useCallback(() => {
+      fetchTransactions();
+    }, [])
+  );
 
-  const renderTransactionItem = ({ item }: { item: Transaction }) => {
-    const isExpense = item.type === 'expense';
-
-    return (
-      <View style={styles.transactionCard}>
-        <View style={[styles.iconContainer, { backgroundColor: item.iconColor + '15' }]}>
-          <Ionicons name={item.icon} size={22} color={item.iconColor} />
-        </View>
-
-        <View style={styles.transactionDetails}>
-          <Text style={styles.conceptText}>{item.concept}</Text>
-          <Text style={styles.categoryText}>{item.category}</Text>
-        </View>
-
-        <View style={styles.amountContainer}>
-          <Text style={[styles.amountText, isExpense ? styles.expenseAmount : styles.incomeAmount]}>
-            {isExpense ? `- $${Math.abs(item.amount).toFixed(2)}` : `+ $${item.amount.toFixed(2)}`}
-          </Text>
-          <Text style={styles.dateText}>{item.date}</Text>
-        </View>
-      </View>
+  const handleDelete = (id: string, title: string) => {
+    Alert.alert(
+      'Eliminar Movimiento',
+      `¿Estás seguro de que deseas eliminar "${title}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteTransaction(id);
+              fetchTransactions();
+            } catch (error) {
+              Alert.alert('Error', 'No se pudo eliminar el movimiento.');
+            }
+          },
+        },
+      ]
     );
   };
 
+  const filteredTransactions = transactions.filter((t) => {
+    if (filter === 'income') return t.type === 'income';
+    if (filter === 'expense') return t.type === 'expense';
+    return true;
+  });
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* 1. Encabezado */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Movimientos</Text>
+        <Text style={styles.title}>Historial de Movimientos</Text>
       </View>
 
-      {/* 2. Filtros Superiores (Todos, Gastos, Ingresos) */}
-      <View style={styles.filterTabsContainer}>
-        <TouchableOpacity
-          style={[styles.filterTab, activeFilter === 'all' && styles.activeFilterTab]}
-          onPress={() => setActiveFilter('all')}
-        >
-          <Text style={[styles.filterTabText, activeFilter === 'all' && styles.activeFilterTabText]}>
-            Todos
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.filterTab, activeFilter === 'expense' && styles.activeFilterTab]}
-          onPress={() => setActiveFilter('expense')}
-        >
-          <Text
-            style={[
-              styles.filterTabText,
-              activeFilter === 'expense' && styles.activeFilterTabText,
-            ]}
+      {/* Filtros */}
+      <View style={styles.filterContainer}>
+        {(['all', 'income', 'expense'] as const).map((type) => (
+          <TouchableOpacity
+            key={type}
+            style={[styles.filterChip, filter === type && styles.activeChip]}
+            onPress={() => setFilter(type)}
           >
-            Gastos
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.filterTab, activeFilter === 'income' && styles.activeFilterTab]}
-          onPress={() => setActiveFilter('income')}
-        >
-          <Text
-            style={[
-              styles.filterTabText,
-              activeFilter === 'income' && styles.activeFilterTabText,
-            ]}
-          >
-            Ingresos
-          </Text>
-        </TouchableOpacity>
+            <Text style={[styles.filterText, filter === type && styles.activeFilterText]}>
+              {type === 'all' ? 'Todos' : type === 'income' ? 'Ingresos' : 'Gastos'}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
-      {/* 3. Barra de Búsqueda y Filtro adicional */}
-      <View style={styles.searchSection}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={18} color="#8E8E93" style={{ marginRight: 8 }} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar movimientos..."
-            placeholderTextColor="#B0B0B7"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
-        <TouchableOpacity style={styles.filterIconButton}>
-          <Ionicons name="options-outline" size={20} color="#1C1C1E" />
-        </TouchableOpacity>
-      </View>
-
-      {/* 4. Etiqueta de Mes */}
-      <View style={styles.monthHeader}>
-        <Text style={styles.monthTitle}>Septiembre 2026</Text>
-      </View>
-
-      {/* 5. Lista de Transacciones */}
-      <FlatList
-        data={filteredTransactions}
-        keyExtractor={(item) => item.id}
-        renderItem={renderTransactionItem}
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="receipt-outline" size={48} color="#C7C7CC" />
-            <Text style={styles.emptyText}>No hay movimientos registrados</Text>
-          </View>
-        }
-      />
+      {loading ? (
+        <ActivityIndicator size="large" color="#5E42E2" style={{ marginTop: 40 }} />
+      ) : (
+        <FlatList
+          data={filteredTransactions}
+          keyExtractor={(item) => item.id || Math.random().toString()}
+          contentContainerStyle={{ paddingBottom: 20 }}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons name="receipt-outline" size={48} color="#C7C7CC" />
+              <Text style={styles.emptyText}>No hay movimientos registrados.</Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const isIncome = item.type === 'income';
+            return (
+              <View style={styles.itemRow}>
+                <View
+                  style={[
+                    styles.iconBox,
+                    { backgroundColor: isIncome ? 'rgba(52,199,89,0.15)' : 'rgba(255,59,48,0.15)' },
+                  ]}
+                >
+                  <Ionicons
+                    name={isIncome ? 'arrow-down' : 'arrow-up'}
+                    size={18}
+                    color={isIncome ? '#34C759' : '#FF3B30'}
+                  />
+                </View>
+                <View style={styles.details}>
+                  <Text style={styles.itemTitle}>{item.title}</Text>
+                  <Text style={styles.itemCategory}>{item.category}</Text>
+                </View>
+                <View style={styles.rightSection}>
+                  <Text style={[styles.amount, { color: isIncome ? '#34C759' : '#1C1C1E' }]}>
+                    {isIncome ? '+' : '-'}${item.amount.toFixed(2)}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => item.id && handleDelete(item.id, item.title)}
+                    style={styles.deleteButton}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#FF3B30" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-  },
-  filterTabsContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginTop: 14,
-    marginBottom: 12,
-  },
-  filterTab: {
-    flex: 1,
+  container: { flex: 1, backgroundColor: '#F8F9FA', paddingHorizontal: 20, paddingTop: 16 },
+  header: { marginBottom: 16 },
+  title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E' },
+  filterContainer: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  filterChip: {
     paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 20,
-    backgroundColor: '#F2F2F7',
-    alignItems: 'center',
-    marginHorizontal: 4,
+    backgroundColor: '#EFEFF4',
   },
-  activeFilterTab: {
-    backgroundColor: '#5E42E2', // Púrpura principal
-  },
-  filterTabText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#8E8E93',
-  },
-  activeFilterTabText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  searchSection: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginBottom: 16,
-    alignItems: 'center',
-  },
-  searchBar: {
-    flex: 1,
+  activeChip: { backgroundColor: '#5E42E2' },
+  filterText: { fontSize: 13, fontWeight: '600', color: '#8E8E93' },
+  activeFilterText: { color: '#FFFFFF' },
+  itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#FFFFFF',
+    padding: 14,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 44,
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: '#1C1C1E',
-  },
-  filterIconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#F2F2F7',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  monthHeader: {
-    paddingHorizontal: 20,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#EFEFF4',
   },
-  monthTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-  },
-  listContainer: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-  },
-  transactionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
-  },
-  iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  transactionDetails: {
-    flex: 1,
-  },
-  conceptText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1C1C1E',
-    marginBottom: 2,
-  },
-  categoryText: {
-    fontSize: 12,
-    color: '#8E8E93',
-  },
-  amountContainer: {
-    alignItems: 'flex-end',
-  },
-  amountText: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  expenseAmount: {
-    color: '#FF3B30',
-  },
-  incomeAmount: {
-    color: '#34C759',
-  },
-  dateText: {
-    fontSize: 11,
-    color: '#8E8E93',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 60,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#8E8E93',
-    marginTop: 12,
-  },
+  iconBox: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  details: { flex: 1 },
+  itemTitle: { fontSize: 15, fontWeight: '600', color: '#1C1C1E' },
+  itemCategory: { fontSize: 12, color: '#8E8E93' },
+  rightSection: { alignItems: 'flex-end', gap: 4 },
+  amount: { fontSize: 15, fontWeight: 'bold' },
+  deleteButton: { padding: 2 },
+  emptyContainer: { alignItems: 'center', marginTop: 50 },
+  emptyText: { color: '#8E8E93', marginTop: 10, fontSize: 14 },
 });

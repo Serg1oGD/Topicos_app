@@ -1,284 +1,240 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  Modal,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { auth } from '../../services/firebaseConfig';
+import {
+  Budget,
+  getUserBudgets,
+  getUserTransactions,
+  setCategoryBudget,
+} from '../../services/firestoreService';
 
-interface BudgetCategory {
-  id: string;
-  name: string;
-  spent: number;
-  limit: number;
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-}
-
-const BUDGETS: BudgetCategory[] = [
-  {
-    id: '1',
-    name: 'Alimentación',
-    spent: 1820,
-    limit: 2000,
-    icon: 'restaurant-outline',
-    color: '#FF3B30',
-  },
-  {
-    id: '2',
-    name: 'Transporte',
-    spent: 1040,
-    limit: 1200,
-    icon: 'car-outline',
-    color: '#5856D6',
-  },
-  {
-    id: '3',
-    name: 'Entretenimiento',
-    spent: 780,
-    limit: 600, // Superado
-    icon: 'film-outline',
-    color: '#FF9500',
-  },
-  {
-    id: '4',
-    name: 'Escuela',
-    spent: 520,
-    limit: 1000,
-    icon: 'school-outline',
-    color: '#34C759',
-  },
-];
+const CATEGORIES = ['Comida', 'Transporte', 'Entretenimiento', 'Servicios', 'Salud', 'Otros'];
 
 export default function BudgetScreen() {
-  const totalSpent = BUDGETS.reduce((acc, curr) => acc + curr.spent, 0);
-  const totalLimit = BUDGETS.reduce((acc, curr) => acc + curr.limit, 0);
-  const totalPercentage = Math.min(Math.round((totalSpent / totalLimit) * 100), 100);
+  const [budgets, setBudgets] = useState<{ [category: string]: number }>({});
+  const [spent, setSpent] = useState<{ [category: string]: number }>({});
+  const [loading, setLoading] = useState(true);
+
+  // Modal State
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]);
+  const [limitInput, setLimitInput] = useState('');
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
+
+  const loadData = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+
+    try {
+      setLoading(true);
+
+      // 1. Cargar presupuestos
+      const bData = await getUserBudgets(currentUser.uid);
+      const budgetMap: { [cat: string]: number } = {};
+      bData.forEach((b) => (budgetMap[b.category] = b.limit));
+      setBudgets(budgetMap);
+
+      // 2. Cargar gastos reales
+      const transactions = await getUserTransactions(currentUser.uid, 200);
+      const spentMap: { [cat: string]: number } = {};
+      transactions
+        .filter((t) => t.type === 'expense')
+        .forEach((t) => {
+          spentMap[t.category] = (spentMap[t.category] || 0) + t.amount;
+        });
+      setSpent(spentMap);
+    } catch (error) {
+      console.error('Error al cargar presupuestos:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveBudget = async () => {
+    const currentUser = auth.currentUser;
+    const limit = parseFloat(limitInput);
+
+    if (!currentUser || isNaN(limit) || limit <= 0) {
+      Alert.alert('Monto inválido', 'Por favor ingresa un límite válido mayor a 0.');
+      return;
+    }
+
+    try {
+      await setCategoryBudget(currentUser.uid, selectedCategory, limit);
+      setModalVisible(false);
+      setLimitInput('');
+      loadData();
+    } catch (error) {
+      Alert.alert('Error', 'No se pudo guardar el presupuesto.');
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Presupuesto mensual</Text>
-        <TouchableOpacity style={styles.editButton}>
-          <Ionicons name="create-outline" size={20} color="#5E42E2" />
+        <Text style={styles.title}>Presupuestos</Text>
+        <TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}>
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.addButtonText}>Definir</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-        {/* Resumen Global del Presupuesto */}
-        <View style={styles.globalCard}>
-          <Text style={styles.globalTitle}>Presupuesto Total (Septiembre)</Text>
-          <Text style={styles.globalAmount}>
-            ${totalSpent.toLocaleString()} <Text style={styles.globalLimit}>/${totalLimit.toLocaleString()}</Text>
-          </Text>
+      {loading ? (
+        <ActivityIndicator size="large" color="#5E42E2" style={{ marginTop: 40 }} />
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {CATEGORIES.map((cat) => {
+            const limit = budgets[cat] || 0;
+            const currentSpent = spent[cat] || 0;
+            const percentage = limit > 0 ? Math.min((currentSpent / limit) * 100, 100) : 0;
+            const isExceeded = limit > 0 && currentSpent > limit;
 
-          {/* Barra Global */}
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${totalPercentage}%` }]} />
-          </View>
-          <Text style={styles.percentageText}>{totalPercentage}% consumido</Text>
-        </View>
-
-        {/* Desglose por Categoría */}
-        <Text style={styles.sectionTitle}>Presupuestos por Categoría</Text>
-
-        {BUDGETS.map((item) => {
-          const percent = Math.round((item.spent / item.limit) * 100);
-          const isOverBudget = item.spent > item.limit;
-
-          return (
-            <View key={item.id} style={styles.budgetItemCard}>
-              <View style={styles.itemHeader}>
-                <View style={styles.itemLeft}>
-                  <View style={[styles.iconBox, { backgroundColor: item.color + '15' }]}>
-                    <Ionicons name={item.icon} size={20} color={item.color} />
-                  </View>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                </View>
-
-                <Text style={styles.itemValues}>
-                  ${item.spent} <Text style={styles.itemLimit}>/${item.limit}</Text>
-                </Text>
-              </View>
-
-              {/* Barra de progreso de la categoría */}
-              <View style={styles.categoryBarBg}>
-                <View
-                  style={[
-                    styles.categoryBarFill,
-                    {
-                      width: `${Math.min(percent, 100)}%`,
-                      backgroundColor: isOverBudget ? '#FF3B30' : item.color,
-                    },
-                  ]}
-                />
-              </View>
-
-              {/* Alerta de presupuesto excedido */}
-              {isOverBudget && (
-                <View style={styles.warningRow}>
-                  <Ionicons name="warning-outline" size={14} color="#FF3B30" />
-                  <Text style={styles.warningText}>
-                    Has excedido el presupuesto por ${(item.spent - item.limit).toFixed(2)}
+            return (
+              <View key={cat} style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.categoryTitle}>{cat}</Text>
+                  <Text style={styles.limitsText}>
+                    ${currentSpent.toFixed(2)} / {limit > 0 ? `$${limit.toFixed(2)}` : 'Sin límite'}
                   </Text>
                 </View>
-              )}
+
+                {limit > 0 && (
+                  <View style={styles.progressBackground}>
+                    <View
+                      style={[
+                        styles.progressBar,
+                        {
+                          width: `${percentage}%`,
+                          backgroundColor: isExceeded ? '#FF3B30' : '#5E42E2',
+                        },
+                      ]}
+                    />
+                  </View>
+                )}
+
+                {isExceeded && (
+                  <Text style={styles.exceededWarning}>⚠️ Has superado este presupuesto</Text>
+                )}
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {/* Modal para establecer presupuesto */}
+      <Modal visible={modalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Establecer Presupuesto</Text>
+
+            <Text style={styles.label}>Categoría</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+              {CATEGORIES.map((cat) => (
+                <TouchableOpacity
+                  key={cat}
+                  style={[styles.chip, selectedCategory === cat && styles.activeChip]}
+                  onPress={() => setSelectedCategory(cat)}
+                >
+                  <Text style={[styles.chipText, selectedCategory === cat && styles.activeChipText]}>
+                    {cat}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Text style={styles.label}>Límite Mensual ($)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ej. 2000"
+              keyboardType="numeric"
+              value={limitInput}
+              onChangeText={setLimitInput}
+            />
+
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: '#EFEFF4' }]}
+                onPress={() => setModalVisible(false)}
+              >
+                <Text style={{ color: '#8E8E93', fontWeight: 'bold' }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: '#5E42E2' }]}
+                onPress={handleSaveBudget}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Guardar</Text>
+              </TouchableOpacity>
             </View>
-          );
-        })}
-      </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
+  container: { flex: 1, backgroundColor: '#F8F9FA', paddingHorizontal: 20, paddingTop: 16 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E' },
+  addButton: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
+    backgroundColor: '#5E42E2',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    gap: 4,
   },
-  backButton: {
-    width: 32,
-    height: 32,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-  },
-  editButton: {
-    width: 32,
-    height: 32,
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-  },
-  scrollContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-  globalCard: {
-    backgroundColor: '#5E42E2', // Púrpura principal
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-  },
-  globalTitle: {
-    color: '#E0D9FA',
-    fontSize: 13,
-    marginBottom: 6,
-  },
-  globalAmount: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  globalLimit: {
-    fontSize: 16,
-    color: '#E0D9FA',
-    fontWeight: 'normal',
-  },
-  progressBarBg: {
-    height: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  progressBarFill: {
-    height: '100%',
+  addButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
+  card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 4,
-  },
-  percentageText: {
-    color: '#E0D9FA',
-    fontSize: 12,
-    textAlign: 'right',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    marginBottom: 14,
-  },
-  budgetItemCard: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#F2F2F7',
+    borderColor: '#EFEFF4',
   },
-  itemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  categoryTitle: { fontSize: 15, fontWeight: 'bold', color: '#1C1C1E' },
+  limitsText: { fontSize: 13, color: '#8E8E93', fontWeight: '500' },
+  progressBackground: { height: 8, backgroundColor: '#EFEFF4', borderRadius: 4, overflow: 'hidden' },
+  progressBar: { height: '100%', borderRadius: 4 },
+  exceededWarning: { color: '#FF3B30', fontSize: 12, marginTop: 6, fontWeight: '600' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+  modalContent: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20 },
+  modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 16, color: '#1C1C1E' },
+  label: { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginBottom: 8 },
+  chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#EFEFF4', marginRight: 8 },
+  activeChip: { backgroundColor: '#5E42E2' },
+  chipText: { fontSize: 13, color: '#8E8E93' },
+  activeChipText: { color: '#FFFFFF', fontWeight: 'bold' },
+  input: {
+    borderWidth: 1,
+    borderColor: '#EFEFF4',
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 20,
+    backgroundColor: '#F8F9FA',
   },
-  itemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  itemName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1C1C1E',
-  },
-  itemValues: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-  },
-  itemLimit: {
-    fontSize: 12,
-    color: '#8E8E93',
-    fontWeight: 'normal',
-  },
-  categoryBarBg: {
-    height: 6,
-    backgroundColor: '#E5E5EA',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  categoryBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  warningRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  warningText: {
-    fontSize: 11,
-    color: '#FF3B30',
-    marginLeft: 4,
-    fontWeight: '500',
-  },
+  modalButtons: { flexDirection: 'row', gap: 12 },
+  modalButton: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
 });
