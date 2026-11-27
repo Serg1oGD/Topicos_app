@@ -2,17 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../components/responsive-screen';
 
 export default function AIAnalysisScreen() {
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen backgroundColor="#FFFFFF">
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -85,7 +85,7 @@ export default function AIAnalysisScreen() {
           </Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 

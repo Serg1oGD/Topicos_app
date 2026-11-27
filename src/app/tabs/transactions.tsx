@@ -5,12 +5,12 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../../components/responsive-screen';
 import { auth } from '../../services/firebaseConfig';
 import {
   deleteTransaction,
@@ -73,7 +73,11 @@ export default function TransactionsScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen
+      backgroundColor="#F8F9FA"
+      edges={['top', 'left', 'right']}
+      contentStyle={styles.container}
+    >
       <View style={styles.header}>
         <Text style={styles.title}>Historial de Movimientos</Text>
       </View>
@@ -142,12 +146,12 @@ export default function TransactionsScreen() {
           }}
         />
       )}
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA', paddingHorizontal: 20, paddingTop: 16 },
+  container: { paddingHorizontal: 20, paddingTop: 16 },
   header: { marginBottom: 16 },
   title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E' },
   filterContainer: { flexDirection: 'row', gap: 8, marginBottom: 16 },

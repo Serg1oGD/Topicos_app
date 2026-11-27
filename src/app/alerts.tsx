@@ -3,12 +3,12 @@ import { router } from 'expo-router';
 import React from 'react';
 import {
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../components/responsive-screen';
 
 interface NotificationItem {
   id: string;
@@ -59,7 +59,7 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen backgroundColor="#FFFFFF">
       {/* Encabezado */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -93,7 +93,7 @@ export default function NotificationsScreen() {
           );
         }}
       />
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 

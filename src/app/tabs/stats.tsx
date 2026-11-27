@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ResponsiveScreen } from '../../components/responsive-screen';
 import { auth } from '../../services/firebaseConfig';
 import { getUserTransactions, Transaction } from '../../services/firestoreService';
 
@@ -56,7 +57,11 @@ export default function StatsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen
+      backgroundColor="#F8F9FA"
+      edges={['top', 'left', 'right']}
+      contentStyle={styles.container}
+    >
       <Text style={styles.title}>Estadísticas de Gastos</Text>
 
       {loading ? (
@@ -96,12 +101,12 @@ export default function StatsScreen() {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA', paddingHorizontal: 20, paddingTop: 16 },
+  container: { paddingHorizontal: 20, paddingTop: 16 },
   title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E', marginBottom: 16 },
   summaryCard: {
     backgroundColor: '#5E42E2',

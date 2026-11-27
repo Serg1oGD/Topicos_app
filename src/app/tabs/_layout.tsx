@@ -1,6 +1,17 @@
-import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { Tabs } from 'expo-router';
 import React from 'react';
+import type { ColorValue } from 'react-native';
+
+function renderTabIcon(name: React.ComponentProps<typeof Ionicons>['name']) {
+  return ({ color, size }: { color: ColorValue | null; size: number }) => (
+    <Ionicons
+      name={name}
+      size={size}
+      color={typeof color === 'number' || color === null ? undefined : color}
+    />
+  );
+}
 
 export default function TabsLayout() {
   return (
@@ -15,35 +26,35 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: 'Inicio',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          tabBarIcon: renderTabIcon('home-outline'),
         }}
       />
       <Tabs.Screen
         name="transactions"
         options={{
           title: 'Movimientos',
-          tabBarIcon: ({ color, size }) => <Ionicons name="list-outline" size={size} color={color} />,
+          tabBarIcon: renderTabIcon('list-outline'),
         }}
       />
       <Tabs.Screen
         name="stats"
         options={{
           title: 'Estadísticas',
-          tabBarIcon: ({ color, size }) => <Ionicons name="bar-chart-outline" size={size} color={color} />,
+          tabBarIcon: renderTabIcon('bar-chart-outline'),
         }}
       />
       <Tabs.Screen
         name="budget"
         options={{
           title: 'Presupuesto',
-          tabBarIcon: ({ color, size }) => <Ionicons name="pie-chart-outline" size={size} color={color} />,
+          tabBarIcon: renderTabIcon('pie-chart-outline'),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Perfil',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
+          tabBarIcon: renderTabIcon('person-outline'),
         }}
       />
     </Tabs>

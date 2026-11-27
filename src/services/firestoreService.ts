@@ -12,7 +12,26 @@ import {
   where,
   Timestamp,
 } from 'firebase/firestore';
-import { db } from './firebaseConfig';
+import { auth, db } from './firebaseConfig';
+
+export const BUDGET_CATEGORIES = [
+  'Comida',
+  'Transporte',
+  'Entretenimiento',
+  'Servicios',
+  'Salud',
+  'Otros',
+] as const;
+
+export type BudgetCategory = (typeof BUDGET_CATEGORIES)[number];
+
+function assertAuthorizedUser(userId: string): string {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid || currentUid !== userId) {
+    throw new Error('Acceso denegado: solo puedes consultar o modificar tus propios datos.');
+  }
+  return currentUid;
+}
 
 // Modelo de datos para las transacciones
 export interface Transaction {
@@ -31,8 +50,8 @@ export interface Budget {
   id?: string;
   userId: string;
   category: string;
-  limitAmount: number;
-  spentAmount: number;
+  limit: number;
+  spentAmount?: number;
 }
 
 // ==========================================
@@ -60,18 +79,21 @@ export async function addTransaction(transaction: Omit<Transaction, 'id' | 'crea
  */
 export async function getUserTransactions(userId: string, maxItems = 50): Promise<Transaction[]> {
   try {
+    const authorizedUid = assertAuthorizedUser(userId);
     const q = query(
       collection(db, 'transactions'),
-      where('userId', '==', userId),
+      where('userId', '==', authorizedUid),
       orderBy('createdAt', 'desc'),
       limit(maxItems)
     );
     
     const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Transaction[];
+    return querySnapshot.docs
+      .map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }) as Transaction)
+      .filter((tx) => tx.userId === authorizedUid);
   } catch (error) {
     console.error('Error al obtener transacciones:', error);
     throw error;
@@ -125,9 +147,10 @@ export async function deleteTransaction(transactionId: string): Promise<void> {
 }
 
 export async function setCategoryBudget(userId: string, category: string, limit: number): Promise<void> {
+  const authorizedUid = assertAuthorizedUser(userId);
   const q = query(
     collection(db, 'budgets'),
-    where('userId', '==', userId),
+    where('userId', '==', authorizedUid),
     where('category', '==', category)
   );
   const snapshot = await getDocs(q);
@@ -136,13 +159,27 @@ export async function setCategoryBudget(userId: string, category: string, limit:
     const docId = snapshot.docs[0].id;
     await updateDoc(doc(db, 'budgets', docId), { limit });
   } else {
-    await addDoc(collection(db, 'budgets'), { userId, category, limit });
+    await addDoc(collection(db, 'budgets'), { userId: authorizedUid, category, limit });
   }
+}
+
+export async function setMultipleCategoryBudgets(
+  userId: string,
+  budgets: Record<string, number>
+): Promise<void> {
+  const authorizedUid = assertAuthorizedUser(userId);
+  const entries = Object.entries(budgets).filter(([, amount]) => Number.isFinite(amount) && amount > 0);
+  await Promise.all(
+    entries.map(([category, amount]) => setCategoryBudget(authorizedUid, category, amount))
+  );
 }
 
 // Obtener presupuestos del usuario
 export async function getUserBudgets(userId: string): Promise<Budget[]> {
-  const q = query(collection(db, 'budgets'), where('userId', '==', userId));
+  const authorizedUid = assertAuthorizedUser(userId);
+  const q = query(collection(db, 'budgets'), where('userId', '==', authorizedUid));
   const snapshot = await getDocs(q);
-  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Budget[];
+  return snapshot.docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }) as Budget)
+    .filter((budget) => budget.userId === authorizedUid);
 }

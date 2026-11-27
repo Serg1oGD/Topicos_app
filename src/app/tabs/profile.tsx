@@ -1,18 +1,30 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { signOut } from 'firebase/auth';
 import React from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../../components/responsive-screen';
+import { auth } from '../../services/firebaseConfig';
 
 export default function ProfileScreen() {
+  const currentUser = auth.currentUser;
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } finally {
+      router.replace('/auth/login' as any);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen backgroundColor="#FFFFFF" edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Mi Perfil</Text>
       </View>
@@ -23,13 +35,26 @@ export default function ProfileScreen() {
           <View style={styles.avatarContainer}>
             <Ionicons name="person" size={36} color="#FFFFFF" />
           </View>
-          <Text style={styles.userName}>Usuario ControlFin</Text>
-          <Text style={styles.userEmail}>usuario@controlfin.com</Text>
+          <Text style={styles.userName}>
+            {currentUser?.displayName || 'Usuario ControlFin'}
+          </Text>
+          <Text style={styles.userEmail}>
+            {currentUser?.email || 'Sin sesión activa'}
+          </Text>
         </View>
 
         {/* Sección de Menú Principal */}
         <View style={styles.menuSection}>
-          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/budget' as any)}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/ai-assistant' as any)}>
+            <View style={styles.menuLeft}>
+              <View style={[styles.iconBox, { backgroundColor: '#5E42E215' }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={20} color="#5E42E2" />
+              </View>
+              <Text style={styles.menuText}>Asistente Financiero IA</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/tabs/budget' as any)}>
             <View style={styles.menuLeft}>
               <View style={[styles.iconBox, { backgroundColor: '#5E42E215' }]}>
                 <Ionicons name="pie-chart-outline" size={20} color="#5E42E2" />
@@ -39,7 +64,7 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/notifications' as any)}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/alerts' as any)}>
             <View style={styles.menuLeft}>
               <View style={[styles.iconBox, { backgroundColor: '#FF950015' }]}>
                 <Ionicons name="notifications-outline" size={20} color="#FF9500" />
@@ -73,13 +98,13 @@ export default function ProfileScreen() {
         {/* Botón Cerrar Sesión */}
         <TouchableOpacity
           style={styles.logoutButton}
-          onPress={() => router.replace('/auth/login' as any)}
+          onPress={handleLogout}
         >
           <Ionicons name="log-out-outline" size={20} color="#FF3B30" style={{ marginRight: 8 }} />
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 

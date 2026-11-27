@@ -33,7 +33,7 @@ export async function handleAppleSignIn() {
 
     // 4. Iniciar sesión en Firebase y redirigir
     await signInWithCredential(auth, firebaseCredential);
-    router.replace('/(tabs)/home' as any);
+    router.replace('/tabs/home' as any);
 
   } catch (error: any) {
     if (error.code === 'ERR_CANCELED') {

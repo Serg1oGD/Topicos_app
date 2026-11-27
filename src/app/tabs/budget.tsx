@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
-  SafeAreaView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,15 +14,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../../components/responsive-screen';
 import { auth } from '../../services/firebaseConfig';
 import {
-  Budget,
+  BUDGET_CATEGORIES,
   getUserBudgets,
   getUserTransactions,
   setCategoryBudget,
 } from '../../services/firestoreService';
 
-const CATEGORIES = ['Comida', 'Transporte', 'Entretenimiento', 'Servicios', 'Salud', 'Otros'];
+const CATEGORIES = BUDGET_CATEGORIES;
 
 export default function BudgetScreen() {
   const [budgets, setBudgets] = useState<{ [category: string]: number }>({});
@@ -30,7 +32,7 @@ export default function BudgetScreen() {
 
   // Modal State
   const [modalVisible, setModalVisible] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]);
+  const [selectedCategory, setSelectedCategory] = useState<string>(CATEGORIES[0]);
   const [limitInput, setLimitInput] = useState('');
 
   useFocusEffect(
@@ -41,7 +43,10 @@ export default function BudgetScreen() {
 
   const loadData = async () => {
     const currentUser = auth.currentUser;
-    if (!currentUser) return;
+    if (!currentUser) {
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
@@ -88,13 +93,26 @@ export default function BudgetScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen
+      backgroundColor="#F8F9FA"
+      edges={['top', 'left', 'right']}
+      contentStyle={styles.container}
+    >
       <View style={styles.header}>
         <Text style={styles.title}>Presupuestos</Text>
-        <TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}>
-          <Ionicons name="add" size={20} color="#FFFFFF" />
-          <Text style={styles.addButtonText}>Definir</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.aiButton}
+            onPress={() => router.push('/ai-assistant' as any)}
+          >
+            <Ionicons name="sparkles" size={16} color="#5E42E2" />
+            <Text style={styles.aiButtonText}>Asistente IA</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}>
+            <Ionicons name="add" size={20} color="#FFFFFF" />
+            <Text style={styles.addButtonText}>Definir</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
@@ -141,7 +159,10 @@ export default function BudgetScreen() {
 
       {/* Modal para establecer presupuesto */}
       <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Establecer Presupuesto</Text>
 
@@ -184,16 +205,27 @@ export default function BudgetScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA', paddingHorizontal: 20, paddingTop: 16 },
+  container: { paddingHorizontal: 20, paddingTop: 16 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  aiButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#5E42E215',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    gap: 4,
+  },
+  aiButtonText: { color: '#5E42E2', fontWeight: 'bold', fontSize: 12 },
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -218,8 +250,20 @@ const styles = StyleSheet.create({
   progressBackground: { height: 8, backgroundColor: '#EFEFF4', borderRadius: 4, overflow: 'hidden' },
   progressBar: { height: '100%', borderRadius: 4 },
   exceededWarning: { color: '#FF3B30', fontSize: 12, marginTop: 6, fontWeight: '600' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    width: '100%',
+    maxWidth: 460,
+  },
   modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 16, color: '#1C1C1E' },
   label: { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginBottom: 8 },
   chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#EFEFF4', marginRight: 8 },

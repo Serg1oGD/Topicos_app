@@ -1,22 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../../components/responsive-screen';
 import { auth } from '../../services/firebaseConfig';
 import {
   getUserFinancialSummary,
   Transaction,
 } from '../../services/firestoreService';
-import { useCallback } from 'react';
-import { useFocusEffect } from 'expo-router';
 
 export default function HomeScreen() {
   const [balance, setBalance] = useState(0);
@@ -27,16 +25,11 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      const currentUser = auth.currentUser;
-      if (currentUser) {
-        loadFinancialData(currentUser.uid);
-      } else {
-        setLoading(false);
-      }
+      loadFinancialData();
     }, [])
   );
 
-  const loadFinancialData = async (uid: string) => {
+  const loadFinancialData = async () => {
     const currentUser = auth.currentUser;
     if (!currentUser) {
       setLoading(false);
@@ -66,20 +59,32 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen
+      backgroundColor="#F8F9FA"
+      edges={['top', 'left', 'right']}
+      contentStyle={styles.container}
+    >
       <View style={styles.header}>
-        <View>
+        <View style={{ flex: 1, marginRight: 12 }}>
           <Text style={styles.welcomeText}>Hola,</Text>
-          <Text style={styles.userName}>
+          <Text style={styles.userName} numberOfLines={1}>
             {auth.currentUser?.displayName || auth.currentUser?.email || 'Usuario'}
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.profileButton}
-          onPress={() => router.push('/settings' as any)}
-        >
-          <Ionicons name="person-outline" size={22} color="#5E42E2" />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.aiHeaderButton}
+            onPress={() => router.push('/ai-assistant' as any)}
+          >
+            <Ionicons name="sparkles" size={20} color="#5E42E2" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.profileButton}
+            onPress={() => router.push('/settings' as any)}
+          >
+            <Ionicons name="person-outline" size={22} color="#5E42E2" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Tarjeta de Balance General */}
@@ -149,7 +154,7 @@ export default function HomeScreen() {
                 ]}
               >
                 <Ionicons
-                  name={isIncome ? 'arrow-down-left' : 'arrow-up-right'}
+                  name={isIncome ? 'arrow-down-outline' : 'arrow-up-outline'}
                   size={20}
                   color={isIncome ? '#34C759' : '#FF3B30'}
                 />
@@ -170,14 +175,12 @@ export default function HomeScreen() {
           );
         }}
       />
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: '#F8F9FA',
     paddingHorizontal: 20,
     paddingTop: 16,
   },
@@ -201,6 +204,19 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: '#1C1C1E',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  aiHeaderButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#5E42E215',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   profileButton: {
     width: 40,

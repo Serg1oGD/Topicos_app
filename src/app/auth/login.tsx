@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import {
   Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,8 +12,8 @@ import {
   View,
   Platform,
 } from 'react-native';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { ResponsiveScreen } from '../../components/responsive-screen';
 import { auth } from '../../services/firebaseConfig';
 import { useGoogleAuth } from '../../services/authGoogle';
 import { handleAppleSignIn } from '../../services/authApple';
@@ -43,8 +42,12 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+    <ResponsiveScreen backgroundColor="#FFFFFF" maxWidth={480} keyboardAvoiding>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Encabezado */}
         <View style={styles.header}>
           <Text style={styles.title}>¡Bienvenido a{"\n"}ControlFin!</Text>
@@ -135,7 +138,7 @@ export default function LoginScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 
@@ -145,8 +148,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   scrollContainer: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingTop: 40,
+    paddingTop: 32,
     paddingBottom: 24,
   },
   header: {

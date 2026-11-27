@@ -3,8 +3,6 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../../components/responsive-screen';
 import { auth } from '../../services/firebaseConfig';
 import { addTransaction } from '../../services/firestoreService';
 
@@ -72,11 +71,16 @@ export default function AddTransactionScreen() {
   const currentCategories = type === 'expense' ? CATEGORIES_EXPENSE : CATEGORIES_INCOME;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+    <ResponsiveScreen
+      backgroundColor="#FFFFFF"
+      edges={['top', 'left', 'right']}
+      keyboardAvoiding
     >
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* Cabecera */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
@@ -166,7 +170,7 @@ export default function AddTransactionScreen() {
           </Text>
         </TouchableOpacity>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </ResponsiveScreen>
   );
 }
 

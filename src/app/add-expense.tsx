@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ResponsiveScreen } from '../components/responsive-screen';
 
 export default function AddExpenseScreen() {
   const [concept, setConcept] = useState('');
@@ -25,7 +25,7 @@ export default function AddExpenseScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ResponsiveScreen backgroundColor="#FFFFFF" keyboardAvoiding>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
@@ -109,7 +109,7 @@ export default function AddExpenseScreen() {
           <Text style={styles.primaryButtonText}>Guardar gasto</Text>
         </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </ResponsiveScreen>
   );
 }
 
