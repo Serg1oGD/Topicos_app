@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
+import { AppColors, cardShadow, heroShadow } from '../constants/design';
 import {
   askFinancialAssistant,
   BudgetUpdateSummary,
@@ -137,7 +138,7 @@ export default function AIAssistantScreen() {
           timestamp: formatCurrentTime(),
         },
       ]);
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'No se pudieron restaurar los presupuestos anteriores.');
     } finally {
       setIsProcessing(false);
@@ -146,20 +147,24 @@ export default function AIAssistantScreen() {
 
   if (!currentUser) {
     return (
-      <ResponsiveScreen backgroundColor="#FFFFFF">
+      <ResponsiveScreen backgroundColor={AppColors.background}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
+            <Ionicons name="chevron-back" size={20} color={AppColors.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
-            <Ionicons name="sparkles" size={18} color="#5E42E2" style={{ marginRight: 6 }} />
+            <View style={styles.aiBadge}>
+              <Ionicons name="sparkles" size={16} color={AppColors.primary} />
+            </View>
             <Text style={styles.headerTitle} numberOfLines={1}>Asistente IA</Text>
           </View>
-          <View style={{ width: 32 }} />
+          <View style={{ width: 38 }} />
         </View>
 
         <View style={styles.authEmptyContainer}>
-          <Ionicons name="lock-closed-outline" size={48} color="#5E42E2" />
+          <View style={styles.lockIconBox}>
+            <Ionicons name="lock-closed-outline" size={34} color={AppColors.primary} />
+          </View>
           <Text style={styles.authEmptyTitle}>Inicia sesión para continuar</Text>
           <Text style={styles.authEmptyText}>
             Por privacidad, el asistente financiero solo puede acceder a los datos de la cuenta autenticada.
@@ -176,29 +181,34 @@ export default function AIAssistantScreen() {
   }
 
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF" keyboardAvoiding>
+    <ResponsiveScreen backgroundColor={AppColors.background} keyboardAvoiding>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
+          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <Ionicons name="sparkles" size={18} color="#5E42E2" style={{ marginRight: 6 }} />
-          <Text style={styles.headerTitle} numberOfLines={1}>Asistente Financiero</Text>
+          <View style={styles.aiBadge}>
+            <Ionicons name="sparkles" size={16} color={AppColors.primary} />
+          </View>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.headerTitle} numberOfLines={1}>Asistente Financiero</Text>
+            <Text style={styles.headerSubtitle} numberOfLines={1}>En línea · Datos privados</Text>
+          </View>
         </View>
         <TouchableOpacity
           style={styles.budgetShortcut}
           onPress={() => router.push('/tabs/budget' as any)}
         >
-          <Ionicons name="pie-chart-outline" size={20} color="#5E42E2" />
+          <Ionicons name="pie-chart-outline" size={19} color={AppColors.primary} />
         </TouchableOpacity>
       </View>
 
       {/* Indicador de aislamiento por usuario */}
       <View style={styles.privacyBanner}>
-        <Ionicons name="shield-checkmark-outline" size={14} color="#5E42E2" />
+        <Ionicons name="shield-checkmark" size={13} color={AppColors.primary} />
         <Text style={styles.privacyText} numberOfLines={1}>
-          Conectado solo a la cuenta: {currentUser.email || currentUser.displayName}
+          Cuenta activa: {currentUser.email || currentUser.displayName}
         </Text>
       </View>
 
@@ -261,7 +271,7 @@ export default function AIAssistantScreen() {
 
       {isProcessing && (
         <View style={styles.typingIndicator}>
-          <ActivityIndicator size="small" color="#5E42E2" />
+          <ActivityIndicator size="small" color={AppColors.primary} />
           <Text style={styles.typingText}>Consultando tus datos...</Text>
         </View>
       )}
@@ -291,7 +301,7 @@ export default function AIAssistantScreen() {
         <TextInput
           style={styles.input}
           placeholder="Pregunta o pide un presupuesto..."
-          placeholderTextColor="#B0B0B7"
+          placeholderTextColor={AppColors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={() => handleSend()}
@@ -304,7 +314,7 @@ export default function AIAssistantScreen() {
           onPress={() => handleSend()}
           disabled={isProcessing}
         >
-          <Ionicons name="send" size={18} color="#FFFFFF" />
+          <Ionicons name="send" size={17} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </ResponsiveScreen>
@@ -312,41 +322,54 @@ export default function AIAssistantScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
+    borderBottomColor: AppColors.border,
   },
   backButton: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: AppColors.background,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 1,
-    marginHorizontal: 8,
+    marginHorizontal: 10,
+    gap: 8,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    flexShrink: 1,
-  },
-  budgetShortcut: {
+  aiBadge: {
     width: 32,
     height: 32,
-    borderRadius: 16,
-    backgroundColor: '#5E42E215',
+    borderRadius: 11,
+    backgroundColor: AppColors.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: AppColors.text,
+  },
+  headerSubtitle: {
+    fontSize: 11,
+    color: AppColors.income,
+    fontWeight: '600',
+  },
+  budgetShortcut: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: AppColors.primarySoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -357,14 +380,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 16,
-    backgroundColor: '#F6F4FF',
+    backgroundColor: AppColors.primarySoft,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE8FF',
+    borderBottomColor: '#E6E0FF',
   },
   privacyText: {
-    fontSize: 12,
-    color: '#5E42E2',
-    fontWeight: '500',
+    fontSize: 11,
+    color: AppColors.primary,
+    fontWeight: '600',
     flexShrink: 1,
   },
   chatList: {
@@ -376,23 +399,26 @@ const styles = StyleSheet.create({
   },
   messageBubble: {
     maxWidth: '85%',
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 14,
     marginBottom: 12,
   },
   aiBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: '#F2F2F7',
-    borderBottomLeftRadius: 4,
+    backgroundColor: AppColors.surface,
+    borderBottomLeftRadius: 6,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   userBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: '#5E42E2',
-    borderBottomRightRadius: 4,
+    backgroundColor: AppColors.primary,
+    borderBottomRightRadius: 6,
   },
   aiText: {
     fontSize: 14,
-    color: '#1C1C1E',
+    color: AppColors.text,
     lineHeight: 20,
   },
   userText: {
@@ -410,28 +436,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#5E42E2',
+    backgroundColor: AppColors.primary,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 12,
   },
   actionButtonPrimaryText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   actionButtonSecondary: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.background,
     borderWidth: 1,
-    borderColor: '#D1D1D6',
+    borderColor: AppColors.border,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 12,
   },
   actionButtonSecondaryText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#3A3A3C',
+    fontWeight: '700',
+    color: AppColors.text,
   },
   timestamp: {
     fontSize: 10,
@@ -439,10 +465,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   aiTimestamp: {
-    color: '#8E8E93',
+    color: AppColors.textMuted,
   },
   userTimestamp: {
-    color: '#E0D9FA',
+    color: 'rgba(255, 255, 255, 0.78)',
   },
   typingIndicator: {
     flexDirection: 'row',
@@ -453,7 +479,8 @@ const styles = StyleSheet.create({
   },
   typingText: {
     fontSize: 12,
-    color: '#8E8E93',
+    color: AppColors.textSecondary,
+    fontWeight: '500',
   },
   suggestionsContainer: {
     paddingHorizontal: 16,
@@ -461,48 +488,51 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   suggestionChip: {
-    backgroundColor: '#F8F9FA',
+    backgroundColor: AppColors.surface,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
-    borderRadius: 20,
+    borderColor: AppColors.border,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 8,
     marginRight: 8,
   },
   suggestionText: {
     fontSize: 12,
-    color: '#5E42E2',
-    fontWeight: '500',
+    color: AppColors.primary,
+    fontWeight: '600',
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F2F2F7',
-    backgroundColor: '#FFFFFF',
+    borderTopColor: AppColors.border,
+    backgroundColor: AppColors.surface,
   },
   input: {
     flex: 1,
     minWidth: 0,
-    minHeight: 40,
+    minHeight: 42,
     maxHeight: 100,
-    backgroundColor: '#F2F2F7',
-    borderRadius: 20,
+    backgroundColor: AppColors.background,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 21,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#1C1C1E',
+    color: AppColors.text,
     marginRight: 10,
   },
   sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#5E42E2',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: AppColors.primary,
     justifyContent: 'center',
     alignItems: 'center',
+    ...heroShadow,
   },
   sendButtonDisabled: {
     opacity: 0.5,
@@ -513,29 +543,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 32,
   },
+  lockIconBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: AppColors.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   authEmptyTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    marginTop: 14,
+    fontWeight: '800',
+    color: AppColors.text,
+    marginTop: 16,
     marginBottom: 8,
   },
   authEmptyText: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: AppColors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
   },
   loginRedirectButton: {
-    backgroundColor: '#5E42E2',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 14,
   },
   loginRedirectText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

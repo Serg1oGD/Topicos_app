@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import React, { useState } from 'react';
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,13 +12,12 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Platform,
 } from 'react-native';
-import { signInWithEmailAndPassword } from 'firebase/auth';
 import { ResponsiveScreen } from '../../components/responsive-screen';
-import { auth } from '../../services/firebaseConfig';
-import { useGoogleAuth } from '../../services/authGoogle';
+import { AppColors, cardShadow, heroShadow } from '../../constants/design';
 import { handleAppleSignIn } from '../../services/authApple';
+import { useGoogleAuth } from '../../services/authGoogle';
+import { auth } from '../../services/firebaseConfig';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -33,7 +34,6 @@ export default function LoginScreen() {
 
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
-      // Redirigir al Dashboard principal usando ruta absoluta
       router.replace('/tabs/home' as any);
     } catch (error: any) {
       console.error('Error de autenticación:', error);
@@ -42,27 +42,37 @@ export default function LoginScreen() {
   };
 
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF" maxWidth={480} keyboardAvoiding>
+    <ResponsiveScreen backgroundColor={AppColors.background} maxWidth={480} keyboardAvoiding>
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Encabezado */}
+        {/* Encabezado de marca */}
         <View style={styles.header}>
-          <Text style={styles.title}>¡Bienvenido a{"\n"}ControlFin!</Text>
-          <Text style={styles.subtitle}>Inicia sesión para continuar</Text>
+          <View style={styles.brandBadge}>
+            <Ionicons name="wallet" size={28} color="#FFFFFF" />
+          </View>
+          <Text style={styles.title}>¡Bienvenido a ControlFin!</Text>
+          <Text style={styles.subtitle}>
+            Inicia sesión para gestionar tus ingresos, gastos y metas
+          </Text>
         </View>
 
-        {/* Formulario */}
-        <View style={styles.form}>
-          {/* Campo Correo Electrónico */}
+        {/* Tarjeta de formulario */}
+        <View style={styles.formCard}>
+          <Text style={styles.inputLabel}>Correo electrónico</Text>
           <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
+            <Ionicons
+              name="mail-outline"
+              size={19}
+              color={AppColors.textSecondary}
+              style={styles.inputIcon}
+            />
             <TextInput
               style={styles.input}
               placeholder="tucorreo@email.com"
-              placeholderTextColor="#B0B0B7"
+              placeholderTextColor={AppColors.textMuted}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -70,34 +80,38 @@ export default function LoginScreen() {
             />
           </View>
 
-          {/* Campo Contraseña */}
+          <Text style={styles.inputLabel}>Contraseña</Text>
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
+            <Ionicons
+              name="lock-closed-outline"
+              size={19}
+              color={AppColors.textSecondary}
+              style={styles.inputIcon}
+            />
             <TextInput
               style={styles.input}
-              placeholder="Contraseña"
-              placeholderTextColor="#B0B0B7"
+              placeholder="••••••••"
+              placeholderTextColor={AppColors.textMuted}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
             />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton}>
               <Ionicons
                 name={showPassword ? 'eye-outline' : 'eye-off-outline'}
                 size={20}
-                color="#8E8E93"
+                color={AppColors.textSecondary}
               />
             </TouchableOpacity>
           </View>
 
-          {/* Enlace Olvidaste tu contraseña */}
           <TouchableOpacity style={styles.forgotPasswordContainer}>
             <Text style={styles.forgotPasswordText}>¿Olvidaste tu contraseña?</Text>
           </TouchableOpacity>
 
-          {/* Botón Iniciar Sesión */}
-          <TouchableOpacity style={styles.primaryButton} onPress={handleLogin}>
+          <TouchableOpacity style={styles.primaryButton} onPress={handleLogin} activeOpacity={0.85}>
             <Text style={styles.primaryButtonText}>Iniciar sesión</Text>
+            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
           </TouchableOpacity>
 
           {/* Separador */}
@@ -108,24 +122,26 @@ export default function LoginScreen() {
           </View>
 
           {/* Botones Sociales */}
-          <TouchableOpacity 
-            style={[styles.socialButton, !isReady && styles.disabledButton]} 
-            disabled={!isReady} 
+          <TouchableOpacity
+            style={[styles.socialButton, !isReady && styles.disabledButton]}
+            disabled={!isReady}
             onPress={() => promptGoogleSignIn()}
+            activeOpacity={0.8}
           >
-            <Ionicons name="logo-google" size={20} color="#DB4437" style={styles.socialIcon} />
+            <Ionicons name="logo-google" size={19} color="#DB4437" style={styles.socialIcon} />
             <Text style={styles.socialButtonText}>Continuar con Google</Text>
           </TouchableOpacity>
 
           {Platform.OS === 'ios' && (
             <TouchableOpacity
-              style={styles.socialButton}
+              style={[styles.socialButton, styles.appleButton]}
               onPress={async () => {
                 await handleAppleSignIn();
               }}
+              activeOpacity={0.85}
             >
-              <Ionicons name="logo-apple" size={20} color="#000000" style={styles.socialIcon} />
-              <Text style={styles.socialButtonText}>Continuar con Apple</Text>
+              <Ionicons name="logo-apple" size={20} color="#FFFFFF" style={styles.socialIcon} />
+              <Text style={styles.appleButtonText}>Continuar con Apple</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -134,7 +150,7 @@ export default function LoginScreen() {
         <View style={styles.footer}>
           <Text style={styles.footerText}>¿No tienes cuenta? </Text>
           <Pressable onPress={() => router.push('/auth/register' as any)}>
-            <Text style={styles.linkText}>Regístrate</Text>
+            <Text style={styles.linkText}>Regístrate gratis</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -143,128 +159,166 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   scrollContainer: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 32,
+    paddingHorizontal: 20,
+    paddingTop: 28,
     paddingBottom: 24,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 24,
+  },
+  brandBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: AppColors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+    ...heroShadow,
   },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontSize: 26,
+    fontWeight: '800',
+    color: AppColors.text,
     textAlign: 'center',
-    lineHeight: 34,
+    letterSpacing: -0.4,
   },
   subtitle: {
     fontSize: 14,
-    color: '#8E8E93',
-    marginTop: 8,
+    color: AppColors.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 20,
+    paddingHorizontal: 12,
   },
-  form: {
-    width: '100%',
+  formCard: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    ...cardShadow,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: AppColors.text,
+    marginBottom: 6,
+    marginLeft: 2,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 52,
+    backgroundColor: AppColors.background,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
     marginBottom: 16,
   },
   inputIcon: {
-    marginRight: 12,
+    marginRight: 10,
   },
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#1C1C1E',
+    color: AppColors.text,
+  },
+  eyeButton: {
+    padding: 4,
   },
   forgotPasswordContainer: {
     alignItems: 'flex-end',
-    marginBottom: 24,
+    marginTop: -4,
+    marginBottom: 20,
   },
   forgotPasswordText: {
     fontSize: 13,
-    color: '#5E42E2',
-    fontWeight: '500',
+    color: AppColors.primary,
+    fontWeight: '600',
   },
   primaryButton: {
-    backgroundColor: '#5E42E2',
-    borderRadius: 12,
+    backgroundColor: AppColors.primary,
+    borderRadius: 14,
     height: 52,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#5E42E2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    gap: 8,
+    ...heroShadow,
   },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 24,
+    marginVertical: 20,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E5E5EA',
+    backgroundColor: AppColors.border,
   },
   dividerText: {
     marginHorizontal: 12,
-    fontSize: 13,
-    color: '#8E8E93',
+    fontSize: 12,
+    fontWeight: '600',
+    color: AppColors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   socialButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.surface,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
-    borderRadius: 12,
+    borderColor: AppColors.border,
+    borderRadius: 14,
     height: 50,
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  appleButton: {
+    backgroundColor: '#111827',
+    borderColor: '#111827',
   },
   disabledButton: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
   socialIcon: {
     marginRight: 10,
   },
   socialButtonText: {
     fontSize: 15,
-    fontWeight: '500',
-    color: '#1C1C1E',
+    fontWeight: '600',
+    color: AppColors.text,
+  },
+  appleButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    alignItems: 'center',
     marginTop: 24,
   },
   footerText: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: AppColors.textSecondary,
   },
   linkText: {
     fontSize: 14,
-    color: '#5E42E2',
-    fontWeight: '600',
+    color: AppColors.primary,
+    fontWeight: '700',
   },
 });

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
+import { AppColors, cardShadow } from '../constants/design';
 
 interface NotificationItem {
   id: string;
@@ -50,23 +51,23 @@ export default function NotificationsScreen() {
   const getIconConfig = (type: NotificationItem['type']) => {
     switch (type) {
       case 'warning':
-        return { name: 'warning-outline' as const, color: '#FF3B30', bg: '#FF3B3015' };
+        return { name: 'warning-outline' as const, color: AppColors.expense, bg: AppColors.expenseSoft };
       case 'info':
-        return { name: 'sparkles-outline' as const, color: '#5E42E2', bg: '#5E42E215' };
+        return { name: 'sparkles-outline' as const, color: AppColors.primary, bg: AppColors.primarySoft };
       case 'success':
-        return { name: 'checkmark-circle-outline' as const, color: '#34C759', bg: '#34C75915' };
+        return { name: 'checkmark-circle-outline' as const, color: AppColors.income, bg: AppColors.incomeSoft };
     }
   };
 
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF">
+    <ResponsiveScreen backgroundColor={AppColors.background}>
       {/* Encabezado */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
+          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Centro de Alertas</Text>
-        <View style={{ width: 32 }} />
+        <View style={{ width: 38 }} />
       </View>
 
       <FlatList
@@ -84,7 +85,10 @@ export default function NotificationsScreen() {
 
               <View style={styles.content}>
                 <View style={styles.topRow}>
-                  <Text style={styles.title}>{item.title}</Text>
+                  <View style={styles.titleRow}>
+                    {!item.read && <View style={styles.unreadDot} />}
+                    <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
+                  </View>
                   <Text style={styles.time}>{item.time}</Text>
                 </View>
                 <Text style={styles.message}>{item.message}</Text>
@@ -98,51 +102,52 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
+    borderBottomColor: AppColors.border,
   },
   backButton: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: AppColors.background,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontSize: 17,
+    fontWeight: '800',
+    color: AppColors.text,
   },
   listContainer: {
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 24,
   },
   notificationCard: {
     flexDirection: 'row',
-    backgroundColor: '#F8F9FA',
-    borderRadius: 14,
-    padding: 14,
+    backgroundColor: AppColors.surface,
+    borderRadius: 18,
+    padding: 15,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#F2F2F7',
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   unreadCard: {
-    borderColor: '#5E42E250',
-    backgroundColor: '#F4F1FF',
+    borderColor: '#D9D0FF',
+    backgroundColor: '#FAF8FF',
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -155,19 +160,34 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 4,
+    gap: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 6,
+  },
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: AppColors.primary,
   },
   title: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1C1C1E',
+    fontWeight: '700',
+    color: AppColors.text,
+    flexShrink: 1,
   },
   time: {
     fontSize: 11,
-    color: '#8E8E93',
+    color: AppColors.textMuted,
+    fontWeight: '500',
   },
   message: {
-    fontSize: 12,
-    color: '#636366',
-    lineHeight: 16,
+    fontSize: 13,
+    color: AppColors.textSecondary,
+    lineHeight: 18,
   },
 });

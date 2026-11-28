@@ -15,6 +15,12 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import {
+  AppColors,
+  cardShadow,
+  getCategoryMeta,
+  heroShadow,
+} from '../../constants/design';
 import { auth } from '../../services/firebaseConfig';
 import {
   BUDGET_CATEGORIES,
@@ -30,7 +36,6 @@ export default function BudgetScreen() {
   const [spent, setSpent] = useState<{ [category: string]: number }>({});
   const [loading, setLoading] = useState(true);
 
-  // Modal State
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>(CATEGORIES[0]);
   const [limitInput, setLimitInput] = useState('');
@@ -50,14 +55,11 @@ export default function BudgetScreen() {
 
     try {
       setLoading(true);
-
-      // 1. Cargar presupuestos
       const bData = await getUserBudgets(currentUser.uid);
       const budgetMap: { [cat: string]: number } = {};
       bData.forEach((b) => (budgetMap[b.category] = b.limit));
       setBudgets(budgetMap);
 
-      // 2. Cargar gastos reales
       const transactions = await getUserTransactions(currentUser.uid, 200);
       const spentMap: { [cat: string]: number } = {};
       transactions
@@ -71,6 +73,13 @@ export default function BudgetScreen() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const openModal = (category: string) => {
+    setSelectedCategory(category);
+    const existing = budgets[category];
+    setLimitInput(existing && existing > 0 ? String(existing) : '');
+    setModalVisible(true);
   };
 
   const handleSaveBudget = async () => {
@@ -87,14 +96,22 @@ export default function BudgetScreen() {
       setModalVisible(false);
       setLimitInput('');
       loadData();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'No se pudo guardar el presupuesto.');
     }
   };
 
+  const totalBudgeted = CATEGORIES.reduce((acc, cat) => acc + (budgets[cat] || 0), 0);
+  const totalSpentBudgeted = CATEGORIES.reduce(
+    (acc, cat) => (budgets[cat] > 0 ? acc + (spent[cat] || 0) : acc),
+    0
+  );
+  const overallPct =
+    totalBudgeted > 0 ? Math.min((totalSpentBudgeted / totalBudgeted) * 100, 100) : 0;
+
   return (
     <ResponsiveScreen
-      backgroundColor="#F8F9FA"
+      backgroundColor={AppColors.background}
       edges={['top', 'left', 'right']}
       contentStyle={styles.container}
     >
@@ -105,33 +122,88 @@ export default function BudgetScreen() {
             style={styles.aiButton}
             onPress={() => router.push('/ai-assistant' as any)}
           >
-            <Ionicons name="sparkles" size={16} color="#5E42E2" />
+            <Ionicons name="sparkles" size={15} color={AppColors.primary} />
             <Text style={styles.aiButtonText}>Asistente IA</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}>
-            <Ionicons name="add" size={20} color="#FFFFFF" />
+          <TouchableOpacity style={styles.addButton} onPress={() => openModal(CATEGORIES[0])}>
+            <Ionicons name="add" size={18} color="#FFFFFF" />
             <Text style={styles.addButtonText}>Definir</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#5E42E2" style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={AppColors.primary} style={{ marginTop: 40 }} />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+          {totalBudgeted > 0 && (
+            <View style={styles.overviewCard}>
+              <View style={styles.overviewHeader}>
+                <Text style={styles.overviewLabel}>Resumen del Presupuesto</Text>
+                <Text style={styles.overviewPct}>{overallPct.toFixed(0)}% usado</Text>
+              </View>
+              <Text style={styles.overviewValues}>
+                ${totalSpentBudgeted.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}
+                <Text style={styles.overviewTarget}>
+                  / ${totalBudgeted.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </Text>
+              </Text>
+              <View style={styles.overviewBarBg}>
+                <View style={[styles.overviewBarFill, { width: `${overallPct}%` }]} />
+              </View>
+            </View>
+          )}
+
           {CATEGORIES.map((cat) => {
             const limit = budgets[cat] || 0;
             const currentSpent = spent[cat] || 0;
-            const percentage = limit > 0 ? Math.min((currentSpent / limit) * 100, 100) : 0;
+            const rawPct = limit > 0 ? (currentSpent / limit) * 100 : 0;
+            const percentage = Math.min(rawPct, 100);
             const isExceeded = limit > 0 && currentSpent > limit;
+            const isNear = limit > 0 && !isExceeded && rawPct >= 80;
+            const meta = getCategoryMeta(cat, 'expense');
+
+            const statusColor = isExceeded
+              ? AppColors.expense
+              : isNear
+                ? AppColors.warning
+                : AppColors.primary;
+            const statusBg = isExceeded
+              ? AppColors.expenseSoft
+              : isNear
+                ? AppColors.warningSoft
+                : AppColors.primarySoft;
 
             return (
-              <View key={cat} style={styles.card}>
+              <TouchableOpacity
+                key={cat}
+                style={styles.card}
+                activeOpacity={0.82}
+                onPress={() => openModal(cat)}
+              >
                 <View style={styles.cardHeader}>
-                  <Text style={styles.categoryTitle}>{cat}</Text>
-                  <Text style={styles.limitsText}>
-                    ${currentSpent.toFixed(2)} / {limit > 0 ? `$${limit.toFixed(2)}` : 'Sin límite'}
-                  </Text>
+                  <View style={styles.cardTitleRow}>
+                    <View style={[styles.catIconBox, { backgroundColor: meta.bg }]}>
+                      <Ionicons name={meta.icon} size={18} color={meta.color} />
+                    </View>
+                    <View>
+                      <Text style={styles.categoryTitle}>{cat}</Text>
+                      <Text style={styles.limitsText}>
+                        ${currentSpent.toFixed(2)} /{' '}
+                        {limit > 0 ? `$${limit.toFixed(2)}` : 'Sin límite'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {limit > 0 ? (
+                    <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
+                      <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                        {isExceeded ? 'Excedido' : isNear ? 'Cerca' : `${rawPct.toFixed(0)}%`}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.defineHint}>Definir</Text>
+                  )}
                 </View>
 
                 {limit > 0 && (
@@ -141,7 +213,7 @@ export default function BudgetScreen() {
                         styles.progressBar,
                         {
                           width: `${percentage}%`,
-                          backgroundColor: isExceeded ? '#FF3B30' : '#5E42E2',
+                          backgroundColor: statusColor,
                         },
                       ]}
                     />
@@ -149,9 +221,11 @@ export default function BudgetScreen() {
                 )}
 
                 {isExceeded && (
-                  <Text style={styles.exceededWarning}>⚠️ Has superado este presupuesto</Text>
+                  <Text style={styles.exceededWarning}>
+                    ⚠️ Has superado este presupuesto por ${(currentSpent - limit).toFixed(2)}
+                  </Text>
                 )}
-              </View>
+              </TouchableOpacity>
             );
           })}
         </ScrollView>
@@ -172,7 +246,11 @@ export default function BudgetScreen() {
                 <TouchableOpacity
                   key={cat}
                   style={[styles.chip, selectedCategory === cat && styles.activeChip]}
-                  onPress={() => setSelectedCategory(cat)}
+                  onPress={() => {
+                    setSelectedCategory(cat);
+                    const existing = budgets[cat];
+                    setLimitInput(existing && existing > 0 ? String(existing) : '');
+                  }}
                 >
                   <Text style={[styles.chipText, selectedCategory === cat && styles.activeChipText]}>
                     {cat}
@@ -185,6 +263,7 @@ export default function BudgetScreen() {
             <TextInput
               style={styles.input}
               placeholder="Ej. 2000"
+              placeholderTextColor={AppColors.textMuted}
               keyboardType="numeric"
               value={limitInput}
               onChangeText={setLimitInput}
@@ -192,16 +271,16 @@ export default function BudgetScreen() {
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: '#EFEFF4' }]}
+                style={[styles.modalButton, { backgroundColor: AppColors.surfaceAlt }]}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={{ color: '#8E8E93', fontWeight: 'bold' }}>Cancelar</Text>
+                <Text style={{ color: AppColors.textSecondary, fontWeight: '700' }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: '#5E42E2' }]}
+                style={[styles.modalButton, { backgroundColor: AppColors.primary }]}
                 onPress={handleSaveBudget}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>Guardar</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Guardar</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -212,73 +291,140 @@ export default function BudgetScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 16 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E' },
+  container: { paddingHorizontal: 20, paddingTop: 14 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  title: { fontSize: 24, fontWeight: '800', color: AppColors.text, letterSpacing: -0.3 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   aiButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#5E42E215',
+    backgroundColor: AppColors.primarySoft,
     paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 20,
-    gap: 4,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    gap: 5,
   },
-  aiButtonText: { color: '#5E42E2', fontWeight: 'bold', fontSize: 12 },
+  aiButtonText: { color: AppColors.primary, fontWeight: '700', fontSize: 12 },
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#5E42E2',
+    backgroundColor: AppColors.primary,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 20,
+    borderRadius: 14,
     gap: 4,
   },
-  addButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
-  card: {
+  addButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  overviewCard: {
+    backgroundColor: AppColors.primary,
+    borderRadius: 22,
+    padding: 20,
+    marginBottom: 16,
+    ...heroShadow,
+  },
+  overviewHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  overviewLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
+  overviewPct: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  overviewValues: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginBottom: 12 },
+  overviewTarget: { color: 'rgba(255,255,255,0.72)', fontSize: 14, fontWeight: '600' },
+  overviewBarBg: {
+    height: 8,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  overviewBarFill: {
+    height: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 4,
+  },
+  card: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 18,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#EFEFF4',
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  categoryTitle: { fontSize: 15, fontWeight: 'bold', color: '#1C1C1E' },
-  limitsText: { fontSize: 13, color: '#8E8E93', fontWeight: '500' },
-  progressBackground: { height: 8, backgroundColor: '#EFEFF4', borderRadius: 4, overflow: 'hidden' },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  catIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  categoryTitle: { fontSize: 15, fontWeight: '700', color: AppColors.text },
+  limitsText: { fontSize: 12, color: AppColors.textSecondary, fontWeight: '500', marginTop: 2 },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  statusBadgeText: { fontSize: 12, fontWeight: '700' },
+  defineHint: { fontSize: 12, fontWeight: '700', color: AppColors.primary },
+  progressBackground: {
+    height: 8,
+    backgroundColor: AppColors.surfaceAlt,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
   progressBar: { height: '100%', borderRadius: 4 },
-  exceededWarning: { color: '#FF3B30', fontSize: 12, marginTop: 6, fontWeight: '600' },
+  exceededWarning: {
+    color: AppColors.expense,
+    fontSize: 12,
+    marginTop: 8,
+    fontWeight: '600',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(17, 24, 39, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
+    backgroundColor: AppColors.surface,
+    borderRadius: 24,
+    padding: 22,
     width: '100%',
     maxWidth: 460,
   },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 16, color: '#1C1C1E' },
-  label: { fontSize: 13, fontWeight: '600', color: '#8E8E93', marginBottom: 8 },
-  chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#EFEFF4', marginRight: 8 },
-  activeChip: { backgroundColor: '#5E42E2' },
-  chipText: { fontSize: 13, color: '#8E8E93' },
-  activeChipText: { color: '#FFFFFF', fontWeight: 'bold' },
+  modalTitle: { fontSize: 19, fontWeight: '800', marginBottom: 16, color: AppColors.text },
+  label: { fontSize: 13, fontWeight: '600', color: AppColors.textSecondary, marginBottom: 8 },
+  chip: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: AppColors.surfaceAlt,
+    marginRight: 8,
+  },
+  activeChip: { backgroundColor: AppColors.primary },
+  chipText: { fontSize: 13, color: AppColors.textSecondary, fontWeight: '600' },
+  activeChipText: { color: '#FFFFFF', fontWeight: '700' },
   input: {
     borderWidth: 1,
-    borderColor: '#EFEFF4',
-    borderRadius: 10,
-    padding: 12,
+    borderColor: AppColors.border,
+    borderRadius: 14,
+    padding: 14,
     fontSize: 16,
+    color: AppColors.text,
     marginBottom: 20,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: AppColors.background,
   },
   modalButtons: { flexDirection: 'row', gap: 12 },
-  modalButton: { flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
+  modalButton: { flex: 1, paddingVertical: 13, borderRadius: 14, alignItems: 'center' },
 });

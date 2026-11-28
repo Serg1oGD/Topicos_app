@@ -11,6 +11,12 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import {
+  AppColors,
+  cardShadow,
+  getCategoryMeta,
+  heroShadow,
+} from '../../constants/design';
 import { auth } from '../../services/firebaseConfig';
 import { addTransaction } from '../../services/firestoreService';
 
@@ -59,7 +65,7 @@ export default function AddTransactionScreen() {
       });
 
       Alert.alert('¡Éxito!', 'Movimiento registrado correctamente.');
-      router.back(); // Regresar al Dashboard
+      router.back();
     } catch (error) {
       console.error('Error al guardar transacción:', error);
       Alert.alert('Error', 'No se pudo guardar la transacción en la base de datos.');
@@ -69,10 +75,11 @@ export default function AddTransactionScreen() {
   };
 
   const currentCategories = type === 'expense' ? CATEGORIES_EXPENSE : CATEGORIES_INCOME;
+  const isExpense = type === 'expense';
 
   return (
     <ResponsiveScreen
-      backgroundColor="#FFFFFF"
+      backgroundColor={AppColors.background}
       edges={['top', 'left', 'right']}
       keyboardAvoiding
     >
@@ -84,79 +91,129 @@ export default function AddTransactionScreen() {
         {/* Cabecera */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
-            <Ionicons name="close" size={24} color="#1C1C1E" />
+            <Ionicons name="close" size={20} color={AppColors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Nuevo Movimiento</Text>
-          <View style={{ width: 24 }} />
+          <View style={{ width: 38 }} />
         </View>
 
         {/* Selector de Tipo (Gasto / Ingreso) */}
         <View style={styles.typeSelector}>
           <TouchableOpacity
-            style={[styles.typeButton, type === 'expense' && styles.activeExpenseButton]}
+            style={[styles.typeButton, isExpense && styles.activeExpenseButton]}
             onPress={() => handleTypeChange('expense')}
           >
-            <Text style={[styles.typeButtonText, type === 'expense' && styles.activeButtonText]}>
+            <Ionicons
+              name="arrow-up-circle-outline"
+              size={18}
+              color={isExpense ? '#FFFFFF' : AppColors.textSecondary}
+            />
+            <Text style={[styles.typeButtonText, isExpense && styles.activeButtonText]}>
               Gasto
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.typeButton, type === 'income' && styles.activeIncomeButton]}
+            style={[styles.typeButton, !isExpense && styles.activeIncomeButton]}
             onPress={() => handleTypeChange('income')}
           >
-            <Text style={[styles.typeButtonText, type === 'income' && styles.activeButtonText]}>
+            <Ionicons
+              name="arrow-down-circle-outline"
+              size={18}
+              color={!isExpense ? '#FFFFFF' : AppColors.textSecondary}
+            />
+            <Text style={[styles.typeButtonText, !isExpense && styles.activeButtonText]}>
               Ingreso
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Input de Monto */}
-        <View style={styles.amountContainer}>
-          <Text style={styles.currencySymbol}>$</Text>
-          <TextInput
-            style={styles.amountInput}
-            placeholder="0.00"
-            placeholderTextColor="#C7C7CC"
-            keyboardType="numeric"
-            value={amount}
-            onChangeText={setAmount}
-          />
+        {/* Tarjeta Hero de Monto */}
+        <View
+          style={[
+            styles.amountCard,
+            {
+              backgroundColor: isExpense ? AppColors.expenseSoft : AppColors.incomeSoft,
+              borderColor: isExpense ? '#FECACA' : '#A7F3D0',
+            },
+          ]}
+        >
+          <Text style={[styles.amountHelper, { color: isExpense ? AppColors.expense : AppColors.income }]}>
+            {isExpense ? 'Monto del gasto' : 'Monto del ingreso'}
+          </Text>
+          <View style={styles.amountContainer}>
+            <Text
+              style={[
+                styles.currencySymbol,
+                { color: isExpense ? AppColors.expense : AppColors.income },
+              ]}
+            >
+              $
+            </Text>
+            <TextInput
+              style={[
+                styles.amountInput,
+                { color: isExpense ? AppColors.expense : AppColors.income },
+              ]}
+              placeholder="0.00"
+              placeholderTextColor={isExpense ? '#FCA5A5' : '#6EE7B7'}
+              keyboardType="numeric"
+              value={amount}
+              onChangeText={setAmount}
+            />
+          </View>
         </View>
 
-        {/* Formulario */}
-        <View style={styles.formContainer}>
+        {/* Tarjeta de Detalles */}
+        <View style={styles.formCard}>
           <Text style={styles.label}>Descripción / Título</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej. Comida en restaurante, Nómina..."
-            placeholderTextColor="#8E8E93"
-            value={title}
-            onChangeText={setTitle}
-          />
+          <View style={styles.inputWrapper}>
+            <Ionicons
+              name="create-outline"
+              size={18}
+              color={AppColors.textSecondary}
+              style={{ marginRight: 10 }}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Ej. Comida en restaurante, Nómina..."
+              placeholderTextColor={AppColors.textMuted}
+              value={title}
+              onChangeText={setTitle}
+            />
+          </View>
 
           <Text style={styles.label}>Categoría</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriesScroll}>
-            {currentCategories.map((cat) => (
-              <TouchableOpacity
-                key={cat}
-                style={[
-                  styles.categoryChip,
-                  category === cat && styles.activeCategoryChip,
-                ]}
-                onPress={() => setCategory(cat)}
-              >
-                <Text
+          <View style={styles.categoriesGrid}>
+            {currentCategories.map((cat) => {
+              const active = category === cat;
+              const meta = getCategoryMeta(cat, type);
+              return (
+                <TouchableOpacity
+                  key={cat}
                   style={[
-                    styles.categoryChipText,
-                    category === cat && styles.activeCategoryChipText,
+                    styles.categoryChip,
+                    active && styles.activeCategoryChip,
                   ]}
+                  onPress={() => setCategory(cat)}
                 >
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                  <Ionicons
+                    name={meta.icon}
+                    size={16}
+                    color={active ? '#FFFFFF' : meta.color}
+                  />
+                  <Text
+                    style={[
+                      styles.categoryChipText,
+                      active && styles.activeCategoryChipText,
+                    ]}
+                  >
+                    {cat}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {/* Botón de Guardar */}
@@ -164,7 +221,9 @@ export default function AddTransactionScreen() {
           style={[styles.saveButton, loading && styles.disabledButton]}
           onPress={handleSave}
           disabled={loading}
+          activeOpacity={0.85}
         >
+          <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
           <Text style={styles.saveButtonText}>
             {loading ? 'Guardando...' : 'Registrar Movimiento'}
           </Text>
@@ -175,136 +234,168 @@ export default function AddTransactionScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   scrollContainer: {
     padding: 20,
-    paddingTop: 10,
+    paddingTop: 14,
+    paddingBottom: 28,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   closeButton: {
-    padding: 4,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: AppColors.surface,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontWeight: '800',
+    color: AppColors.text,
   },
   typeSelector: {
     flexDirection: 'row',
-    backgroundColor: '#F2F2F7',
-    borderRadius: 12,
+    backgroundColor: AppColors.surfaceAlt,
+    borderRadius: 16,
     padding: 4,
-    marginBottom: 24,
+    marginBottom: 18,
   },
   typeButton: {
     flex: 1,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 11,
     alignItems: 'center',
-    borderRadius: 10,
+    justifyContent: 'center',
+    borderRadius: 12,
   },
   activeExpenseButton: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: AppColors.expense,
   },
   activeIncomeButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: AppColors.income,
   },
   typeButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#8E8E93',
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.textSecondary,
   },
   activeButtonText: {
     color: '#FFFFFF',
+  },
+  amountCard: {
+    borderRadius: 22,
+    paddingVertical: 22,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    marginBottom: 18,
+    borderWidth: 1,
+  },
+  amountHelper: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
   },
   amountContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 30,
   },
   currencySymbol: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontSize: 38,
+    fontWeight: '800',
     marginRight: 4,
   },
   amountInput: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    minWidth: 100,
+    fontSize: 40,
+    fontWeight: '800',
+    minWidth: 120,
     textAlign: 'center',
   },
-  formContainer: {
-    marginBottom: 30,
+  formCard: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 22,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#3A3A3C',
+    fontSize: 13,
+    fontWeight: '700',
+    color: AppColors.text,
     marginBottom: 8,
   },
-  input: {
-    backgroundColor: '#F8F9FA',
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#1C1C1E',
-    marginBottom: 20,
-  },
-  categoriesScroll: {
+  inputWrapper: {
     flexDirection: 'row',
-    marginBottom: 10,
+    alignItems: 'center',
+    backgroundColor: AppColors.background,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
+    marginBottom: 18,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: AppColors.text,
+  },
+  categoriesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#F2F2F7',
-    borderRadius: 20,
-    marginRight: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    backgroundColor: AppColors.background,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: AppColors.border,
   },
   activeCategoryChip: {
-    backgroundColor: '#5E42E2',
-    borderColor: '#5E42E2',
+    backgroundColor: AppColors.primary,
+    borderColor: AppColors.primary,
   },
   categoryChipText: {
-    fontSize: 14,
-    color: '#3A3A3C',
-    fontWeight: '500',
+    fontSize: 13,
+    color: AppColors.text,
+    fontWeight: '600',
   },
   activeCategoryChipText: {
     color: '#FFFFFF',
   },
   saveButton: {
-    backgroundColor: '#5E42E2',
-    borderRadius: 14,
+    backgroundColor: AppColors.primary,
+    borderRadius: 16,
     paddingVertical: 16,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#5E42E2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    gap: 8,
+    ...heroShadow,
   },
   disabledButton: {
     opacity: 0.6,
   },
   saveButtonText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });
