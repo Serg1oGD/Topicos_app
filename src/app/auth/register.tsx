@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -10,8 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import { AppColors, cardShadow, heroShadow } from '../../constants/design';
 import { auth } from '../../services/firebaseConfig';
 
 export default function RegisterScreen() {
@@ -51,7 +52,7 @@ export default function RegisterScreen() {
       await sendEmailVerification(userCredential.user);
 
       Alert.alert('¡Cuenta creada!', 'Tu cuenta ha sido registrada con éxito.');
-      
+
       // 3. Redirigir al Dashboard principal usando ruta absoluta
       router.replace('/tabs/home' as any);
     } catch (error: any) {
@@ -69,7 +70,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF" maxWidth={480} keyboardAvoiding>
+    <ResponsiveScreen backgroundColor={AppColors.background} maxWidth={480} keyboardAvoiding>
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
@@ -78,21 +79,28 @@ export default function RegisterScreen() {
         {/* Cabecera */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#1C1C1E" />
+            <Ionicons name="chevron-back" size={22} color={AppColors.text} />
           </TouchableOpacity>
-          <Text style={styles.title}>Crea tu cuenta</Text>
-          <Text style={styles.subtitle}>Empieza a controlar tus finanzas hoy</Text>
+          <View style={styles.headerTextBlock}>
+            <Text style={styles.title}>Crea tu cuenta</Text>
+            <Text style={styles.subtitle}>Empieza a controlar tus finanzas hoy mismo</Text>
+          </View>
         </View>
 
-        {/* Formulario */}
-        <View style={styles.form}>
+        {/* Tarjeta Formulario */}
+        <View style={styles.formCard}>
           <Text style={styles.label}>Nombre completo</Text>
           <View style={styles.inputContainer}>
-            <Ionicons name="person-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
+            <Ionicons
+              name="person-outline"
+              size={19}
+              color={AppColors.textSecondary}
+              style={styles.inputIcon}
+            />
             <TextInput
               style={styles.input}
               placeholder="Tu nombre"
-              placeholderTextColor="#B0B0B7"
+              placeholderTextColor={AppColors.textMuted}
               value={name}
               onChangeText={setName}
             />
@@ -100,11 +108,16 @@ export default function RegisterScreen() {
 
           <Text style={styles.label}>Correo electrónico</Text>
           <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
+            <Ionicons
+              name="mail-outline"
+              size={19}
+              color={AppColors.textSecondary}
+              style={styles.inputIcon}
+            />
             <TextInput
               style={styles.input}
               placeholder="tucorreo@email.com"
-              placeholderTextColor="#B0B0B7"
+              placeholderTextColor={AppColors.textMuted}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -114,46 +127,57 @@ export default function RegisterScreen() {
 
           <Text style={styles.label}>Contraseña</Text>
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
+            <Ionicons
+              name="lock-closed-outline"
+              size={19}
+              color={AppColors.textSecondary}
+              style={styles.inputIcon}
+            />
             <TextInput
               style={styles.input}
               placeholder="Mínimo 6 caracteres"
-              placeholderTextColor="#B0B0B7"
+              placeholderTextColor={AppColors.textMuted}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
             />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton}>
               <Ionicons
                 name={showPassword ? 'eye-outline' : 'eye-off-outline'}
                 size={20}
-                color="#8E8E93"
+                color={AppColors.textSecondary}
               />
             </TouchableOpacity>
           </View>
 
           <Text style={styles.label}>Confirmar contraseña</Text>
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#8E8E93" style={styles.inputIcon} />
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={19}
+              color={AppColors.textSecondary}
+              style={styles.inputIcon}
+            />
             <TextInput
               style={styles.input}
               placeholder="Repite tu contraseña"
-              placeholderTextColor="#B0B0B7"
+              placeholderTextColor={AppColors.textMuted}
               secureTextEntry={!showPassword}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
             />
           </View>
 
-          {/* Botón de Registro */}
           <TouchableOpacity
             style={[styles.primaryButton, loading && styles.disabledButton]}
             onPress={handleRegister}
             disabled={loading}
+            activeOpacity={0.85}
           >
             <Text style={styles.primaryButtonText}>
               {loading ? 'Registrando...' : 'Crear Cuenta'}
             </Text>
+            {!loading && <Ionicons name="checkmark-circle-outline" size={19} color="#FFFFFF" />}
           </TouchableOpacity>
         </View>
 
@@ -170,69 +194,87 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   scrollContainer: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 24,
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
   },
   header: {
-    marginBottom: 24,
+    marginBottom: 22,
   },
   backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: AppColors.surface,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 16,
+  },
+  headerTextBlock: {
+    paddingHorizontal: 2,
   },
   title: {
     fontSize: 26,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    marginBottom: 6,
+    fontWeight: '800',
+    color: AppColors.text,
+    letterSpacing: -0.4,
+    marginBottom: 4,
   },
   subtitle: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: AppColors.textSecondary,
   },
-  form: {
-    width: '100%',
+  formCard: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#3A3A3C',
+    color: AppColors.text,
     marginBottom: 6,
+    marginLeft: 2,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 52,
+    backgroundColor: AppColors.background,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
     marginBottom: 16,
   },
   inputIcon: {
-    marginRight: 12,
+    marginRight: 10,
   },
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#1C1C1E',
+    color: AppColors.text,
+  },
+  eyeButton: {
+    padding: 4,
   },
   primaryButton: {
-    backgroundColor: '#5E42E2',
-    borderRadius: 12,
+    backgroundColor: AppColors.primary,
+    borderRadius: 14,
     height: 52,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#5E42E2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    gap: 8,
+    marginTop: 8,
+    ...heroShadow,
   },
   disabledButton: {
     opacity: 0.6,
@@ -240,7 +282,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',
@@ -249,11 +291,11 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: AppColors.textSecondary,
   },
   linkText: {
     fontSize: 14,
-    color: '#5E42E2',
-    fontWeight: '600',
+    color: AppColors.primary,
+    fontWeight: '700',
   },
 });

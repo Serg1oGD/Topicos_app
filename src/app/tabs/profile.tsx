@@ -10,10 +10,13 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import { AppColors, cardShadow, heroShadow } from '../../constants/design';
 import { auth } from '../../services/firebaseConfig';
 
 export default function ProfileScreen() {
   const currentUser = auth.currentUser;
+  const displayName = currentUser?.displayName || 'Usuario ControlFin';
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'U';
 
   const handleLogout = async () => {
     try {
@@ -24,83 +27,92 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF" edges={['top', 'left', 'right']}>
+    <ResponsiveScreen backgroundColor={AppColors.background} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Mi Perfil</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-        {/* Avatar e Información de Usuario */}
-        <View style={styles.profileHeader}>
-          <View style={styles.avatarContainer}>
-            <Ionicons name="person" size={36} color="#FFFFFF" />
+        {/* Tarjeta Avatar e Información */}
+        <View style={styles.profileCard}>
+          <View style={styles.avatarRing}>
+            <View style={styles.avatarContainer}>
+              <Text style={styles.avatarInitial}>{initial}</Text>
+            </View>
           </View>
-          <Text style={styles.userName}>
-            {currentUser?.displayName || 'Usuario ControlFin'}
-          </Text>
-          <Text style={styles.userEmail}>
-            {currentUser?.email || 'Sin sesión activa'}
-          </Text>
+          <Text style={styles.userName}>{displayName}</Text>
+          <Text style={styles.userEmail}>{currentUser?.email || 'Sin sesión activa'}</Text>
+          <View style={styles.statusPill}>
+            <Ionicons name="shield-checkmark" size={13} color={AppColors.income} />
+            <Text style={styles.statusPillText}>Cuenta protegida</Text>
+          </View>
         </View>
 
-        {/* Sección de Menú Principal */}
+        {/* Menú Principal */}
+        <Text style={styles.sectionLabel}>Herramientas</Text>
         <View style={styles.menuSection}>
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/ai-assistant' as any)}>
             <View style={styles.menuLeft}>
-              <View style={[styles.iconBox, { backgroundColor: '#5E42E215' }]}>
-                <Ionicons name="chatbubble-ellipses-outline" size={20} color="#5E42E2" />
+              <View style={[styles.iconBox, { backgroundColor: AppColors.primarySoft }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={19} color={AppColors.primary} />
               </View>
               <Text style={styles.menuText}>Asistente Financiero IA</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
           </TouchableOpacity>
+
+          <View style={styles.divider} />
+
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/tabs/budget' as any)}>
             <View style={styles.menuLeft}>
-              <View style={[styles.iconBox, { backgroundColor: '#5E42E215' }]}>
-                <Ionicons name="pie-chart-outline" size={20} color="#5E42E2" />
+              <View style={[styles.iconBox, { backgroundColor: AppColors.infoSoft }]}>
+                <Ionicons name="pie-chart-outline" size={19} color={AppColors.info} />
               </View>
               <Text style={styles.menuText}>Presupuesto mensual</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
           </TouchableOpacity>
+
+          <View style={styles.divider} />
 
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/alerts' as any)}>
             <View style={styles.menuLeft}>
-              <View style={[styles.iconBox, { backgroundColor: '#FF950015' }]}>
-                <Ionicons name="notifications-outline" size={20} color="#FF9500" />
+              <View style={[styles.iconBox, { backgroundColor: AppColors.warningSoft }]}>
+                <Ionicons name="notifications-outline" size={19} color={AppColors.warning} />
               </View>
               <Text style={styles.menuText}>Centro de Alertas</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
           </TouchableOpacity>
+
+          <View style={styles.divider} />
 
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/ai-analysis' as any)}>
             <View style={styles.menuLeft}>
-              <View style={[styles.iconBox, { backgroundColor: '#34C75915' }]}>
-                <Ionicons name="sparkles-outline" size={20} color="#34C759" />
+              <View style={[styles.iconBox, { backgroundColor: AppColors.incomeSoft }]}>
+                <Ionicons name="sparkles-outline" size={19} color={AppColors.income} />
               </View>
               <Text style={styles.menuText}>Análisis Inteligente IA</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
           </TouchableOpacity>
+
+          <View style={styles.divider} />
 
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/settings' as any)}>
             <View style={styles.menuLeft}>
-              <View style={[styles.iconBox, { backgroundColor: '#8E8E9315' }]}>
-                <Ionicons name="settings-outline" size={20} color="#8E8E93" />
+              <View style={[styles.iconBox, { backgroundColor: AppColors.surfaceAlt }]}>
+                <Ionicons name="settings-outline" size={19} color={AppColors.textSecondary} />
               </View>
               <Text style={styles.menuText}>Configuración</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
           </TouchableOpacity>
         </View>
 
         {/* Botón Cerrar Sesión */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-        >
-          <Ionicons name="log-out-outline" size={20} color="#FF3B30" style={{ marginRight: 8 }} />
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
+          <Ionicons name="log-out-outline" size={20} color={AppColors.expense} />
           <Text style={styles.logoutText}>Cerrar sesión</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -109,92 +121,140 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   header: {
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 8,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontSize: 24,
+    fontWeight: '800',
+    color: AppColors.text,
+    letterSpacing: -0.3,
   },
   scrollContainer: {
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 24,
+    paddingTop: 10,
+    paddingBottom: 28,
   },
-  profileHeader: {
+  profileCard: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 24,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
     alignItems: 'center',
-    marginBottom: 28,
+    marginBottom: 22,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    ...cardShadow,
+  },
+  avatarRing: {
+    padding: 4,
+    borderRadius: 42,
+    borderWidth: 2,
+    borderColor: '#E2DCFF',
+    marginBottom: 12,
   },
   avatarContainer: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#5E42E2',
+    backgroundColor: AppColors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    ...heroShadow,
+  },
+  avatarInitial: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   userName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    marginBottom: 2,
+    fontSize: 19,
+    fontWeight: '800',
+    color: AppColors.text,
+    marginBottom: 3,
   },
   userEmail: {
     fontSize: 13,
-    color: '#8E8E93',
+    color: AppColors.textSecondary,
+    marginBottom: 12,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: AppColors.incomeSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  statusPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.income,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+    marginLeft: 4,
   },
   menuSection: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 16,
+    backgroundColor: AppColors.surface,
+    borderRadius: 20,
     paddingVertical: 4,
-    paddingHorizontal: 12,
-    marginBottom: 24,
+    paddingHorizontal: 14,
+    marginBottom: 22,
     borderWidth: 1,
-    borderColor: '#F2F2F7',
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   menuItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
   },
   menuLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   menuText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1C1C1E',
+    fontSize: 15,
+    fontWeight: '600',
+    color: AppColors.text,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: AppColors.border,
+    marginLeft: 50,
   },
   logoutButton: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: '#FF3B3010',
+    gap: 8,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: AppColors.expenseSoft,
+    borderWidth: 1,
+    borderColor: '#FECACA',
   },
   logoutText: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#FF3B30',
+    fontWeight: '700',
+    color: AppColors.expense,
   },
 });

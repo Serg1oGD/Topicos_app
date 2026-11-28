@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,6 +11,12 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import {
+  AppColors,
+  cardShadow,
+  formatDisplayDate,
+  getCategoryMeta,
+} from '../../constants/design';
 import { auth } from '../../services/firebaseConfig';
 import {
   deleteTransaction,
@@ -57,7 +63,7 @@ export default function TransactionsScreen() {
             try {
               await deleteTransaction(id);
               fetchTransactions();
-            } catch (error) {
+            } catch {
               Alert.alert('Error', 'No se pudo eliminar el movimiento.');
             }
           },
@@ -74,71 +80,96 @@ export default function TransactionsScreen() {
 
   return (
     <ResponsiveScreen
-      backgroundColor="#F8F9FA"
+      backgroundColor={AppColors.background}
       edges={['top', 'left', 'right']}
       contentStyle={styles.container}
     >
       <View style={styles.header}>
-        <Text style={styles.title}>Historial de Movimientos</Text>
+        <View>
+          <Text style={styles.title}>Movimientos</Text>
+          <Text style={styles.subtitle}>
+            {filteredTransactions.length}{' '}
+            {filteredTransactions.length === 1 ? 'registro' : 'registros'}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={() => router.push('/tabs/add' as any)}
+        >
+          <Ionicons name="add" size={18} color="#FFFFFF" />
+          <Text style={styles.addButtonText}>Nuevo</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Filtros */}
-      <View style={styles.filterContainer}>
-        {(['all', 'income', 'expense'] as const).map((type) => (
-          <TouchableOpacity
-            key={type}
-            style={[styles.filterChip, filter === type && styles.activeChip]}
-            onPress={() => setFilter(type)}
-          >
-            <Text style={[styles.filterText, filter === type && styles.activeFilterText]}>
-              {type === 'all' ? 'Todos' : type === 'income' ? 'Ingresos' : 'Gastos'}
-            </Text>
-          </TouchableOpacity>
-        ))}
+      {/* Filtros segmentados */}
+      <View style={styles.filterTrack}>
+        {(['all', 'income', 'expense'] as const).map((type) => {
+          const active = filter === type;
+          return (
+            <TouchableOpacity
+              key={type}
+              style={[styles.filterChip, active && styles.activeChip]}
+              onPress={() => setFilter(type)}
+            >
+              <Text style={[styles.filterText, active && styles.activeFilterText]}>
+                {type === 'all' ? 'Todos' : type === 'income' ? 'Ingresos' : 'Gastos'}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#5E42E2" style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={AppColors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={filteredTransactions}
           keyExtractor={(item) => item.id || Math.random().toString()}
-          contentContainerStyle={{ paddingBottom: 20 }}
+          contentContainerStyle={{ paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="receipt-outline" size={48} color="#C7C7CC" />
-              <Text style={styles.emptyText}>No hay movimientos registrados.</Text>
+              <View style={styles.emptyIconCircle}>
+                <Ionicons name="receipt-outline" size={32} color={AppColors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>Sin movimientos aún</Text>
+              <Text style={styles.emptyText}>
+                Tus ingresos y gastos aparecerán organizados en esta lista.
+              </Text>
             </View>
           }
           renderItem={({ item }) => {
             const isIncome = item.type === 'income';
+            const meta = getCategoryMeta(item.category, item.type);
+            const dateText = formatDisplayDate(item.date);
             return (
               <View style={styles.itemRow}>
-                <View
-                  style={[
-                    styles.iconBox,
-                    { backgroundColor: isIncome ? 'rgba(52,199,89,0.15)' : 'rgba(255,59,48,0.15)' },
-                  ]}
-                >
-                  <Ionicons
-                    name={isIncome ? 'arrow-down' : 'arrow-up'}
-                    size={18}
-                    color={isIncome ? '#34C759' : '#FF3B30'}
-                  />
+                <View style={[styles.iconBox, { backgroundColor: meta.bg }]}>
+                  <Ionicons name={meta.icon} size={20} color={meta.color} />
                 </View>
                 <View style={styles.details}>
-                  <Text style={styles.itemTitle}>{item.title}</Text>
-                  <Text style={styles.itemCategory}>{item.category}</Text>
+                  <Text style={styles.itemTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.itemCategory}>
+                    {item.category}
+                    {dateText ? ` · ${dateText}` : ''}
+                  </Text>
                 </View>
                 <View style={styles.rightSection}>
-                  <Text style={[styles.amount, { color: isIncome ? '#34C759' : '#1C1C1E' }]}>
-                    {isIncome ? '+' : '-'}${item.amount.toFixed(2)}
+                  <Text
+                    style={[
+                      styles.amount,
+                      { color: isIncome ? AppColors.income : AppColors.text },
+                    ]}
+                  >
+                    {isIncome ? '+' : '-'}${item.amount.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </Text>
                   <TouchableOpacity
                     onPress={() => item.id && handleDelete(item.id, item.title)}
                     style={styles.deleteButton}
                   >
-                    <Ionicons name="trash-outline" size={16} color="#FF3B30" />
+                    <Ionicons name="trash-outline" size={15} color={AppColors.expense} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -151,36 +182,93 @@ export default function TransactionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 16 },
-  header: { marginBottom: 16 },
-  title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E' },
-  filterContainer: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  filterChip: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: '#EFEFF4',
+  container: { paddingHorizontal: 20, paddingTop: 14 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
   },
-  activeChip: { backgroundColor: '#5E42E2' },
-  filterText: { fontSize: 13, fontWeight: '600', color: '#8E8E93' },
-  activeFilterText: { color: '#FFFFFF' },
+  title: { fontSize: 24, fontWeight: '800', color: AppColors.text, letterSpacing: -0.3 },
+  subtitle: { fontSize: 12, color: AppColors.textSecondary, fontWeight: '500', marginTop: 2 },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: AppColors.primary,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    gap: 4,
+  },
+  addButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  filterTrack: {
+    flexDirection: 'row',
+    backgroundColor: AppColors.surfaceAlt,
+    borderRadius: 16,
+    padding: 4,
+    marginBottom: 16,
+  },
+  filterChip: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  activeChip: {
+    backgroundColor: AppColors.surface,
+    ...cardShadow,
+  },
+  filterText: { fontSize: 13, fontWeight: '600', color: AppColors.textSecondary },
+  activeFilterText: { color: AppColors.primary, fontWeight: '700' },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.surface,
     padding: 14,
-    borderRadius: 12,
-    marginBottom: 8,
+    borderRadius: 18,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#EFEFF4',
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
-  iconBox: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  details: { flex: 1 },
-  itemTitle: { fontSize: 15, fontWeight: '600', color: '#1C1C1E' },
-  itemCategory: { fontSize: 12, color: '#8E8E93' },
-  rightSection: { alignItems: 'flex-end', gap: 4 },
-  amount: { fontSize: 15, fontWeight: 'bold' },
-  deleteButton: { padding: 2 },
-  emptyContainer: { alignItems: 'center', marginTop: 50 },
-  emptyText: { color: '#8E8E93', marginTop: 10, fontSize: 14 },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  details: { flex: 1, marginRight: 8 },
+  itemTitle: { fontSize: 15, fontWeight: '700', color: AppColors.text, marginBottom: 2 },
+  itemCategory: { fontSize: 12, color: AppColors.textSecondary, fontWeight: '500' },
+  rightSection: { alignItems: 'flex-end', gap: 6 },
+  amount: { fontSize: 15, fontWeight: '800' },
+  deleteButton: {
+    backgroundColor: AppColors.expenseSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  emptyContainer: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 20,
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: AppColors.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: AppColors.text, marginBottom: 4 },
+  emptyText: { color: AppColors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 18 },
 });

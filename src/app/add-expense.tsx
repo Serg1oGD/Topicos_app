@@ -10,102 +10,99 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
+import { AppColors, cardShadow, heroShadow } from '../constants/design';
 
 export default function AddExpenseScreen() {
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('Alimentación');
-  const [paymentMethod, setPaymentMethod] = useState('Efectivo');
-  const [date, setDate] = useState('30/09/2026');
+  const [category] = useState('Alimentación');
+  const [paymentMethod] = useState('Efectivo');
+  const [date] = useState('30/09/2026');
   const [note, setNote] = useState('');
 
   const handleSave = () => {
-    // Aquí se guardará el gasto en el estado global o base de datos
     router.back();
   };
 
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF" keyboardAvoiding>
+    <ResponsiveScreen backgroundColor={AppColors.background} keyboardAvoiding>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
+          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Agregar gasto</Text>
-        <View style={{ width: 24 }} />
+        <View style={{ width: 38 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-        {/* Concepto */}
-        <Text style={styles.label}>Concepto</Text>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej. Comida, Uber, Netflix..."
-            placeholderTextColor="#B0B0B7"
-            value={concept}
-            onChangeText={setConcept}
-          />
-        </View>
-
-        {/* Cantidad */}
-        <Text style={styles.label}>Cantidad</Text>
-        <View style={styles.inputContainer}>
-          <Text style={styles.currencyPrefix}>$</Text>
-          <TextInput
-            style={[styles.input, styles.amountInput]}
-            placeholder="0.00"
-            placeholderTextColor="#B0B0B7"
-            keyboardType="numeric"
-            value={amount}
-            onChangeText={setAmount}
-          />
-        </View>
-
-        {/* Categoría */}
-        <Text style={styles.label}>Categoría</Text>
-        <View style={styles.selectorContainer}>
-          <View style={styles.selectorLeft}>
-            <Ionicons name="restaurant-outline" size={18} color="#FF3B30" style={styles.selectorIcon} />
-            <Text style={styles.selectorText}>{category}</Text>
-          </View>
-          <Ionicons name="chevron-down" size={18} color="#8E8E93" />
-        </View>
-
-        {/* Método de pago */}
-        <Text style={styles.label}>Método de pago</Text>
-        <View style={styles.selectorContainer}>
-          <View style={styles.selectorLeft}>
-            <Ionicons name="wallet-outline" size={18} color="#5E42E2" style={styles.selectorIcon} />
-            <Text style={styles.selectorText}>{paymentMethod}</Text>
-          </View>
-          <Ionicons name="chevron-down" size={18} color="#8E8E93" />
-        </View>
-
-        {/* Fecha */}
-        <Text style={styles.label}>Fecha</Text>
-        <View style={styles.selectorContainer}>
-          <View style={styles.selectorLeft}>
-            <Ionicons name="calendar-outline" size={18} color="#8E8E93" style={styles.selectorIcon} />
-            <Text style={styles.selectorText}>{date}</Text>
+        <View style={styles.amountHero}>
+          <Text style={styles.amountHeroLabel}>Monto del gasto</Text>
+          <View style={styles.amountRow}>
+            <Text style={styles.currencyPrefix}>$</Text>
+            <TextInput
+              style={styles.amountInput}
+              placeholder="0.00"
+              placeholderTextColor="#FCA5A5"
+              keyboardType="numeric"
+              value={amount}
+              onChangeText={setAmount}
+            />
           </View>
         </View>
 
-        {/* Nota (Opcional) */}
-        <Text style={styles.label}>Nota (opcional)</Text>
-        <View style={[styles.inputContainer, styles.textAreaContainer]}>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            placeholder="Ej. Almuerzo con amigos"
-            placeholderTextColor="#B0B0B7"
-            multiline
-            numberOfLines={3}
-            value={note}
-            onChangeText={setNote}
-          />
+        <View style={styles.formCard}>
+          <Text style={styles.label}>Concepto</Text>
+          <View style={styles.inputContainer}>
+            <TextInput
+              style={styles.input}
+              placeholder="Ej. Comida, Uber, Netflix..."
+              placeholderTextColor={AppColors.textMuted}
+              value={concept}
+              onChangeText={setConcept}
+            />
+          </View>
+
+          <Text style={styles.label}>Categoría</Text>
+          <View style={styles.selectorContainer}>
+            <View style={styles.selectorLeft}>
+              <Ionicons name="restaurant-outline" size={18} color={AppColors.expense} style={styles.selectorIcon} />
+              <Text style={styles.selectorText}>{category}</Text>
+            </View>
+            <Ionicons name="chevron-down" size={18} color={AppColors.textSecondary} />
+          </View>
+
+          <Text style={styles.label}>Método de pago</Text>
+          <View style={styles.selectorContainer}>
+            <View style={styles.selectorLeft}>
+              <Ionicons name="wallet-outline" size={18} color={AppColors.primary} style={styles.selectorIcon} />
+              <Text style={styles.selectorText}>{paymentMethod}</Text>
+            </View>
+            <Ionicons name="chevron-down" size={18} color={AppColors.textSecondary} />
+          </View>
+
+          <Text style={styles.label}>Fecha</Text>
+          <View style={styles.selectorContainer}>
+            <View style={styles.selectorLeft}>
+              <Ionicons name="calendar-outline" size={18} color={AppColors.textSecondary} style={styles.selectorIcon} />
+              <Text style={styles.selectorText}>{date}</Text>
+            </View>
+          </View>
+
+          <Text style={styles.label}>Nota (opcional)</Text>
+          <View style={[styles.inputContainer, styles.textAreaContainer]}>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="Ej. Almuerzo con amigos"
+              placeholderTextColor={AppColors.textMuted}
+              multiline
+              numberOfLines={3}
+              value={note}
+              onChangeText={setNote}
+            />
+          </View>
         </View>
 
-        {/* Botón Guardar */}
-        <TouchableOpacity style={styles.primaryButton} onPress={handleSave}>
+        <TouchableOpacity style={styles.primaryButton} onPress={handleSave} activeOpacity={0.85}>
           <Text style={styles.primaryButtonText}>Guardar gasto</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -114,71 +111,108 @@ export default function AddExpenseScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
+    borderBottomColor: AppColors.border,
   },
   backButton: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: AppColors.background,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontSize: 17,
+    fontWeight: '800',
+    color: AppColors.text,
   },
   scrollContainer: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingTop: 18,
+    paddingBottom: 28,
+  },
+  amountHero: {
+    backgroundColor: AppColors.expenseSoft,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 22,
+    paddingVertical: 20,
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  amountHeroLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.expense,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  currencyPrefix: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: AppColors.expense,
+    marginRight: 4,
+  },
+  amountInput: {
+    fontSize: 36,
+    fontWeight: '800',
+    color: AppColors.expense,
+    minWidth: 110,
+    textAlign: 'center',
+  },
+  formCard: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#1C1C1E',
+    fontWeight: '700',
+    color: AppColors.text,
     marginBottom: 6,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    backgroundColor: AppColors.background,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     height: 50,
     marginBottom: 16,
   },
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#1C1C1E',
-  },
-  currencyPrefix: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
-    marginRight: 6,
-  },
-  amountInput: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    color: AppColors.text,
   },
   selectorContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    backgroundColor: AppColors.background,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     height: 50,
     marginBottom: 16,
   },
@@ -191,33 +225,30 @@ const styles = StyleSheet.create({
   },
   selectorText: {
     fontSize: 15,
-    color: '#1C1C1E',
+    color: AppColors.text,
+    fontWeight: '500',
   },
   textAreaContainer: {
     height: 90,
     alignItems: 'flex-start',
     paddingVertical: 10,
+    marginBottom: 0,
   },
   textArea: {
     height: '100%',
     textAlignVertical: 'top',
   },
   primaryButton: {
-    backgroundColor: '#5E42E2', // Púrpura principal
-    borderRadius: 12,
+    backgroundColor: AppColors.primary,
+    borderRadius: 16,
     height: 52,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 16,
-    shadowColor: '#5E42E2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    ...heroShadow,
   },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

@@ -3,8 +3,14 @@ import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import {
+  AppColors,
+  cardShadow,
+  getCategoryMeta,
+  heroShadow,
+} from '../../constants/design';
 import { auth } from '../../services/firebaseConfig';
-import { getUserTransactions, Transaction } from '../../services/firestoreService';
+import { getUserTransactions } from '../../services/firestoreService';
 
 interface CategoryGroup {
   category: string;
@@ -25,7 +31,10 @@ export default function StatsScreen() {
 
   const calculateStats = async () => {
     const currentUser = auth.currentUser;
-    if (!currentUser) return;
+    if (!currentUser) {
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
@@ -35,7 +44,6 @@ export default function StatsScreen() {
       const sumTotal = expenses.reduce((acc, curr) => acc + curr.amount, 0);
       setTotalExpense(sumTotal);
 
-      // Agrupar por categoría
       const grouped: { [key: string]: number } = {};
       expenses.forEach((t) => {
         grouped[t.category] = (grouped[t.category] || 0) + t.amount;
@@ -58,46 +66,82 @@ export default function StatsScreen() {
 
   return (
     <ResponsiveScreen
-      backgroundColor="#F8F9FA"
+      backgroundColor={AppColors.background}
       edges={['top', 'left', 'right']}
       contentStyle={styles.container}
     >
-      <Text style={styles.title}>Estadísticas de Gastos</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>Estadísticas</Text>
+        <Text style={styles.subtitle}>Distribución de tus gastos</Text>
+      </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#5E42E2" style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={AppColors.primary} style={{ marginTop: 40 }} />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-          {/* Card Resumen */}
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+          {/* Card Resumen Hero */}
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Gasto Total Registrado</Text>
+            <View style={styles.cardDecor} />
+            <View style={styles.summaryTopRow}>
+              <Text style={styles.summaryLabel}>Gasto Total Registrado</Text>
+              <View style={styles.catCountPill}>
+                <Text style={styles.catCountText}>
+                  {categoryExpenses.length}{' '}
+                  {categoryExpenses.length === 1 ? 'categoría' : 'categorías'}
+                </Text>
+              </View>
+            </View>
             <Text style={styles.summaryAmount}>
-              ${totalExpense.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+              ${totalExpense.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Text>
           </View>
 
-          <Text style={styles.sectionTitle}>Gastos por Categoría</Text>
+          <Text style={styles.sectionTitle}>Desglose por Categoría</Text>
 
           {categoryExpenses.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="pie-chart-outline" size={48} color="#C7C7CC" />
-              <Text style={styles.emptyText}>Sin gastos registrados para analizar.</Text>
+              <View style={styles.emptyIconCircle}>
+                <Ionicons name="pie-chart-outline" size={32} color={AppColors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>Sin gastos registrados</Text>
+              <Text style={styles.emptyText}>
+                Registra gastos para visualizar qué categorías consumen más de tu presupuesto.
+              </Text>
             </View>
           ) : (
-            categoryExpenses.map((item) => (
-              <View key={item.category} style={styles.categoryCard}>
-                <View style={styles.categoryHeader}>
-                  <Text style={styles.categoryName}>{item.category}</Text>
-                  <Text style={styles.categoryAmount}>
-                    ${item.total.toFixed(2)} ({item.percentage.toFixed(1)}%)
-                  </Text>
+            categoryExpenses.map((item) => {
+              const meta = getCategoryMeta(item.category, 'expense');
+              return (
+                <View key={item.category} style={styles.categoryCard}>
+                  <View style={styles.categoryHeader}>
+                    <View style={styles.categoryLeft}>
+                      <View style={[styles.catIconBox, { backgroundColor: meta.bg }]}>
+                        <Ionicons name={meta.icon} size={18} color={meta.color} />
+                      </View>
+                      <View>
+                        <Text style={styles.categoryName}>{item.category}</Text>
+                        <Text style={styles.categoryAmount}>
+                          ${item.total.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={[styles.pctBadge, { backgroundColor: meta.bg }]}>
+                      <Text style={[styles.pctText, { color: meta.color }]}>
+                        {item.percentage.toFixed(1)}%
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.progressBackground}>
+                    <View
+                      style={[
+                        styles.progressBar,
+                        { width: `${item.percentage}%`, backgroundColor: meta.color },
+                      ]}
+                    />
+                  </View>
                 </View>
-                {/* Barra de progreso */}
-                <View style={styles.progressBackground}>
-                  <View style={[styles.progressBar, { width: `${item.percentage}%` }]} />
-                </View>
-              </View>
-            ))
+              );
+            })
           )}
         </ScrollView>
       )}
@@ -106,30 +150,108 @@ export default function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 16 },
-  title: { fontSize: 22, fontWeight: 'bold', color: '#1C1C1E', marginBottom: 16 },
+  container: { paddingHorizontal: 20, paddingTop: 14 },
+  header: { marginBottom: 16 },
+  title: { fontSize: 24, fontWeight: '800', color: AppColors.text, letterSpacing: -0.3 },
+  subtitle: { fontSize: 13, color: AppColors.textSecondary, marginTop: 2, fontWeight: '500' },
   summaryCard: {
-    backgroundColor: '#5E42E2',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
+    backgroundColor: AppColors.primary,
+    borderRadius: 24,
+    padding: 22,
+    marginBottom: 22,
+    overflow: 'hidden',
+    ...heroShadow,
   },
-  summaryLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 13 },
-  summaryAmount: { color: '#FFFFFF', fontSize: 28, fontWeight: 'bold', marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1C1C1E', marginBottom: 12 },
+  cardDecor: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    top: -50,
+    right: -30,
+  },
+  summaryTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  summaryLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
+  catCountPill: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  catCountText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  summaryAmount: {
+    color: '#FFFFFF',
+    fontSize: 32,
+    fontWeight: '800',
+    marginTop: 8,
+    letterSpacing: -0.5,
+  },
+  sectionTitle: { fontSize: 17, fontWeight: '800', color: AppColors.text, marginBottom: 12 },
   categoryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
+    backgroundColor: AppColors.surface,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#EFEFF4',
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
-  categoryHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  categoryName: { fontSize: 14, fontWeight: '600', color: '#1C1C1E' },
-  categoryAmount: { fontSize: 13, fontWeight: 'bold', color: '#5E42E2' },
-  progressBackground: { height: 8, backgroundColor: '#EFEFF4', borderRadius: 4, overflow: 'hidden' },
-  progressBar: { height: '100%', backgroundColor: '#5E42E2', borderRadius: 4 },
-  emptyContainer: { alignItems: 'center', marginTop: 40 },
-  emptyText: { color: '#8E8E93', marginTop: 10, fontSize: 14 },
+  categoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  categoryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  catIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  categoryName: { fontSize: 15, fontWeight: '700', color: AppColors.text },
+  categoryAmount: { fontSize: 13, fontWeight: '600', color: AppColors.textSecondary, marginTop: 1 },
+  pctBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  pctText: { fontSize: 13, fontWeight: '800' },
+  progressBackground: {
+    height: 8,
+    backgroundColor: AppColors.surfaceAlt,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressBar: { height: '100%', borderRadius: 4 },
+  emptyContainer: {
+    backgroundColor: AppColors.surface,
+    borderRadius: 20,
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: AppColors.border,
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: AppColors.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: AppColors.text, marginBottom: 4 },
+  emptyText: { color: AppColors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 18 },
 });

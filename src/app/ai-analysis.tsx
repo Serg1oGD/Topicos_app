@@ -9,27 +9,37 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
+import { AppColors, cardShadow, heroShadow } from '../constants/design';
 
 export default function AIAnalysisScreen() {
   return (
-    <ResponsiveScreen backgroundColor="#FFFFFF">
+    <ResponsiveScreen backgroundColor={AppColors.background}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color="#1C1C1E" />
+          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Análisis Inteligente</Text>
-        <View style={{ width: 32 }} />
+        <View style={{ width: 38 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-        {/* Banner de Diagnóstico */}
+        {/* Banner Hero de Diagnóstico */}
         <View style={styles.scoreCard}>
+          <View style={styles.cardDecor} />
           <View style={styles.scoreHeader}>
-            <Ionicons name="sparkles" size={24} color="#FFFFFF" />
+            <View style={styles.sparkleBadge}>
+              <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+            </View>
             <Text style={styles.scoreTitle}>Salud Financiera IA</Text>
           </View>
-          <Text style={styles.scoreValue}>85 / 100</Text>
+          <View style={styles.scoreValueRow}>
+            <Text style={styles.scoreValue}>85</Text>
+            <Text style={styles.scoreMax}>/ 100</Text>
+            <View style={styles.scoreStatusPill}>
+              <Text style={styles.scoreStatusText}>Saludable</Text>
+            </View>
+          </View>
           <Text style={styles.scoreSubtitle}>
             Tus hábitos de consumo están equilibrados. Tienes buen control sobre tus gastos fijos.
           </Text>
@@ -38,10 +48,9 @@ export default function AIAnalysisScreen() {
         {/* Insights Relevantes */}
         <Text style={styles.sectionTitle}>Hallazgos Clave</Text>
 
-        {/* Insight 1 */}
         <View style={styles.insightCard}>
-          <View style={[styles.iconCircle, { backgroundColor: '#FF950015' }]}>
-            <Ionicons name="alert-circle-outline" size={22} color="#FF9500" />
+          <View style={[styles.iconCircle, { backgroundColor: AppColors.warningSoft }]}>
+            <Ionicons name="alert-circle-outline" size={22} color={AppColors.warning} />
           </View>
           <View style={styles.insightContent}>
             <Text style={styles.insightTitle}>Gasto elevado en Entretenimiento</Text>
@@ -51,10 +60,9 @@ export default function AIAnalysisScreen() {
           </View>
         </View>
 
-        {/* Insight 2 */}
         <View style={styles.insightCard}>
-          <View style={[styles.iconCircle, { backgroundColor: '#34C75915' }]}>
-            <Ionicons name="trending-up-outline" size={22} color="#34C759" />
+          <View style={[styles.iconCircle, { backgroundColor: AppColors.incomeSoft }]}>
+            <Ionicons name="trending-up-outline" size={22} color={AppColors.income} />
           </View>
           <View style={styles.insightContent}>
             <Text style={styles.insightTitle}>Ahorro constante</Text>
@@ -64,10 +72,9 @@ export default function AIAnalysisScreen() {
           </View>
         </View>
 
-        {/* Insight 3 */}
         <View style={styles.insightCard}>
-          <View style={[styles.iconCircle, { backgroundColor: '#5856D615' }]}>
-            <Ionicons name="calendar-outline" size={22} color="#5856D6" />
+          <View style={[styles.iconCircle, { backgroundColor: AppColors.infoSoft }]}>
+            <Ionicons name="calendar-outline" size={22} color={AppColors.info} />
           </View>
           <View style={styles.insightContent}>
             <Text style={styles.insightTitle}>Proyección de cierre</Text>
@@ -80,8 +87,12 @@ export default function AIAnalysisScreen() {
         {/* Recomendación de IA */}
         <Text style={styles.sectionTitle}>Recomendación del Asistente</Text>
         <View style={styles.recommendationCard}>
+          <View style={styles.recHeader}>
+            <Ionicons name="bulb-outline" size={18} color={AppColors.primary} />
+            <Text style={styles.recHeaderText}>Oportunidad de ahorro</Text>
+          </View>
           <Text style={styles.recommendationText}>
-            "Si rediriges el 10% de tus gastos en comida fuera de casa a un fondo de ahorro automático, podrías acumular $1,200.00 adicionales en los próximos 3 meses."
+            &ldquo;Si rediriges el 10% de tus gastos en comida fuera de casa a un fondo de ahorro automático, podrías acumular $1,200.00 adicionales en los próximos 3 meses.&rdquo;
           </Text>
         </View>
       </ScrollView>
@@ -90,81 +101,123 @@ export default function AIAnalysisScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: AppColors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#F2F2F7',
+    borderBottomColor: AppColors.border,
   },
   backButton: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: AppColors.background,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontSize: 17,
+    fontWeight: '800',
+    color: AppColors.text,
   },
   scrollContainer: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingTop: 18,
+    paddingBottom: 28,
   },
   scoreCard: {
-    backgroundColor: '#5E42E2',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
+    backgroundColor: AppColors.primary,
+    borderRadius: 24,
+    padding: 22,
+    marginBottom: 22,
+    overflow: 'hidden',
+    ...heroShadow,
+  },
+  cardDecor: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    top: -50,
+    right: -40,
   },
   scoreHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 12,
+  },
+  sparkleBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scoreTitle: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
+    fontSize: 15,
+    fontWeight: '700',
+    marginLeft: 10,
+  },
+  scoreValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: 10,
+    gap: 6,
   },
   scoreValue: {
     color: '#FFFFFF',
-    fontSize: 36,
-    fontWeight: 'bold',
-    marginBottom: 6,
+    fontSize: 40,
+    fontWeight: '800',
+  },
+  scoreMax: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  scoreStatusPill: {
+    marginLeft: 'auto',
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  scoreStatusText: {
+    color: '#A7F3D0',
+    fontSize: 12,
+    fontWeight: '700',
   },
   scoreSubtitle: {
-    color: '#E0D9FA',
+    color: 'rgba(255, 255, 255, 0.85)',
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
+    fontWeight: '800',
+    color: AppColors.text,
     marginBottom: 12,
   },
   insightCard: {
     flexDirection: 'row',
-    backgroundColor: '#F8F9FA',
-    borderRadius: 14,
+    backgroundColor: AppColors.surface,
+    borderRadius: 18,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#F2F2F7',
+    borderColor: AppColors.border,
+    ...cardShadow,
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -174,26 +227,36 @@ const styles = StyleSheet.create({
   },
   insightTitle: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1C1C1E',
+    fontWeight: '700',
+    color: AppColors.text,
     marginBottom: 4,
   },
   insightDescription: {
-    fontSize: 12,
-    color: '#8E8E93',
-    lineHeight: 16,
+    fontSize: 13,
+    color: AppColors.textSecondary,
+    lineHeight: 18,
   },
   recommendationCard: {
-    backgroundColor: '#F2F0FF',
-    borderRadius: 14,
-    padding: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#5E42E2',
+    backgroundColor: AppColors.primarySoft,
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#E2DCFF',
+  },
+  recHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  recHeaderText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: AppColors.primary,
   },
   recommendationText: {
     fontSize: 13,
-    color: '#1C1C1E',
-    fontStyle: 'italic',
-    lineHeight: 18,
+    color: AppColors.text,
+    lineHeight: 20,
   },
 });
