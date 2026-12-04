@@ -1,26 +1,43 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { onAuthStateChanged } from 'firebase/auth';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { AppColors } from '../constants/design';
+import { useAppTheme } from '../context/ThemeContext';
+import { auth } from '../services/firebaseConfig';
 
 export default function SplashScreen() {
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      // Redirige a src/app/auth/login.tsx eliminando Splash del historial
-      router.replace('/auth/login');
-    }, 2000);
+  const { colors } = useAppTheme();
 
-    return () => clearTimeout(timer);
+  useEffect(() => {
+    let navigated = false;
+    const minDelay = new Promise<void>((resolve) => setTimeout(resolve, 1400));
+
+    const authCheck = new Promise<boolean>((resolve) => {
+      const unsubscribe = onAuthStateChanged(auth, (user) => {
+        unsubscribe();
+        resolve(Boolean(user));
+      });
+    });
+
+    void Promise.all([minDelay, authCheck]).then(([, isAuthenticated]) => {
+      if (navigated) return;
+      navigated = true;
+      router.replace((isAuthenticated ? '/tabs/home' : '/auth/login') as any);
+    });
+
+    return () => {
+      navigated = true;
+    };
   }, []);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.primary }]}>
       <View style={styles.decorCircleLarge} />
       <View style={styles.decorCircleSmall} />
 
       <View style={styles.logoBadge}>
-        <Ionicons name="wallet" size={44} color={AppColors.primary} />
+        <Ionicons name="wallet" size={44} color={colors.primary} />
       </View>
 
       <Text style={styles.logo}>ControlFin</Text>
@@ -38,7 +55,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: AppColors.primary,
     paddingHorizontal: 32,
     overflow: 'hidden',
   },

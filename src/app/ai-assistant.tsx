@@ -1,25 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  StyleProp,
   StyleSheet,
   Text,
   TextInput,
+  TextStyle,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
-import { AppColors, cardShadow, heroShadow } from '../constants/design';
+import { AppThemeColors, cardShadow, heroShadow } from '../constants/design';
+import { useAppTheme } from '../context/ThemeContext';
 import {
   askFinancialAssistant,
+  AssistantConversationState,
+  AssistantQuickAction,
   BudgetUpdateSummary,
+  createGoalFromAssistant,
+  GoalCreationSuggestion,
   restoreUserBudgets,
+  undoGoalFromAssistant,
 } from '../services/aiAssistantService';
 import { auth } from '../services/firebaseConfig';
+import { openStorePriceSearch } from '../services/productPriceService';
+import { SavingsGoal } from '../services/savingsGoalsService';
 
 interface Message {
   id: string;
@@ -27,15 +37,22 @@ interface Message {
   text: string;
   timestamp: string;
   budgetUpdate?: BudgetUpdateSummary;
+  createdGoal?: SavingsGoal;
+  goalSuggestion?: GoalCreationSuggestion;
+  navigateToGoals?: boolean;
+  webSearchQuery?: string;
+  quickReplies?: AssistantQuickAction[];
   reverted?: boolean;
+  goalCreatedFromSuggestion?: boolean;
 }
 
 const SUGGESTIONS = [
+  '¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?',
+  'Busca el precio de una freidora de aire',
+  '¿Cómo van mis metas?',
   '¿Cuál es mi balance?',
   '¿Cómo puedo ahorrar más?',
-  'Analiza mi presupuesto',
   'Crea mi presupuesto',
-  '¿En qué gasto más?',
 ];
 
 function formatCurrentTime(): string {
@@ -52,75 +69,134 @@ function createWelcomeMessage(user: User): Message {
     sender: 'ai',
     text:
       `¡Hola ${name}! Soy tu asistente financiero virtual.\n\n` +
-      'Solo tengo acceso a tus propios registros y presupuestos. Puedes preguntarme sobre tus gastos, pedir consejos para ahorrar o pedirme que cree o modifique tu presupuesto (ej. "Crea mi presupuesto" o "Pon Comida en 2500").',
+      'Puedes preguntarme cosas casuales como **"¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?"**, buscar precios de productos, revisar tus metas o pedir consejos de ahorro.',
     timestamp: formatCurrentTime(),
   };
 }
 
+function renderFormattedText(text: string, baseStyle: StyleProp<TextStyle>) {
+  const segments = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return (
+    <Text style={baseStyle}>
+      {segments.map((part, idx) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          return (
+            <Text key={idx} style={{ fontWeight: '800' }}>
+              {part.slice(2, -2)}
+            </Text>
+          );
+        }
+        if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+          return (
+            <Text key={idx} style={{ fontStyle: 'italic' }}>
+              {part.slice(1, -1)}
+            </Text>
+          );
+        }
+        return <React.Fragment key={idx}>{part}</React.Fragment>;
+      })}
+    </Text>
+  );
+}
+
 export default function AIAssistantScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const params = useLocalSearchParams<{ prompt?: string }>();
   const [currentUser, setCurrentUser] = useState<User | null>(auth.currentUser);
   const [messages, setMessages] = useState<Message[]>(() =>
     auth.currentUser ? [createWelcomeMessage(auth.currentUser)] : []
   );
   const [inputText, setInputText] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [conversationState, setConversationState] = useState<
+    AssistantConversationState | undefined
+  >(undefined);
   const flatListRef = useRef<FlatList<Message>>(null);
+  const handledInitialPromptRef = useRef<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setMessages(user ? [createWelcomeMessage(user)] : []);
+      setConversationState(undefined);
       setInputText('');
     });
     return unsubscribe;
   }, []);
 
-  const handleSend = async (textToSend?: string) => {
-    if (!currentUser || isProcessing) return;
+  const handleSend = useCallback(
+    async (textToSend?: string) => {
+      const activeUser = auth.currentUser;
+      if (!activeUser || isProcessing) return;
 
-    const text = (textToSend ?? inputText).trim();
-    if (!text) return;
+      const text = (textToSend ?? inputText).trim();
+      if (!text) return;
 
-    const userMsg: Message = {
-      id: `${Date.now()}-user`,
-      sender: 'user',
-      text,
-      timestamp: formatCurrentTime(),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) {
-      setInputText('');
-    }
-    setIsProcessing(true);
-
-    try {
-      const reply = await askFinancialAssistant(text);
-      const aiMsg: Message = {
-        id: `${Date.now()}-ai`,
-        sender: 'ai',
-        text: reply.text,
-        timestamp: formatCurrentTime(),
-        budgetUpdate: reply.budgetUpdate,
-      };
-      setMessages((prev) => [...prev, aiMsg]);
-    } catch (error: any) {
-      console.error('Error en asistente financiero:', error);
-      const errorMsg: Message = {
-        id: `${Date.now()}-err`,
-        sender: 'ai',
-        text:
-          error?.message ||
-          'No pude consultar tus datos financieros en este momento. Verifica tu conexión e inténtalo de nuevo.',
+      const userMsg: Message = {
+        id: `${Date.now()}-user`,
+        sender: 'user',
+        text,
         timestamp: formatCurrentTime(),
       };
-      setMessages((prev) => [...prev, errorMsg]);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
 
-  const handleUndoBudget = async (messageId: string, previous: Record<string, number>) => {
+      setMessages((prev) => [...prev, userMsg]);
+      if (!textToSend) {
+        setInputText('');
+      }
+      setIsProcessing(true);
+
+      try {
+        const reply = await askFinancialAssistant(text, conversationState);
+        setConversationState(reply.conversationState);
+        const aiMsg: Message = {
+          id: `${Date.now()}-ai`,
+          sender: 'ai',
+          text: reply.text,
+          timestamp: formatCurrentTime(),
+          budgetUpdate: reply.budgetUpdate,
+          createdGoal: reply.createdGoal,
+          goalSuggestion: reply.goalSuggestion,
+          navigateToGoals: reply.navigateToGoals,
+          webSearchQuery: reply.webSearchQuery,
+          quickReplies: reply.quickReplies,
+        };
+        setMessages((prev) => [...prev, aiMsg]);
+      } catch (error: any) {
+        console.error('Error en asistente financiero:', error);
+        const errorMsg: Message = {
+          id: `${Date.now()}-err`,
+          sender: 'ai',
+          text:
+            error?.message ||
+            'No pude consultar tus datos financieros en este momento. Verifica tu conexión e inténtalo de nuevo.',
+          timestamp: formatCurrentTime(),
+        };
+        setMessages((prev) => [...prev, errorMsg]);
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [conversationState, inputText, isProcessing]
+  );
+
+  useEffect(() => {
+    const initialPrompt =
+      typeof params.prompt === 'string' ? params.prompt.trim() : '';
+    if (
+      initialPrompt &&
+      currentUser &&
+      handledInitialPromptRef.current !== initialPrompt
+    ) {
+      handledInitialPromptRef.current = initialPrompt;
+      void handleSend(initialPrompt);
+    }
+  }, [params.prompt, currentUser, handleSend]);
+
+  const handleUndoBudget = async (
+    messageId: string,
+    previous: Record<string, number>
+  ) => {
     if (!currentUser || isProcessing) return;
 
     try {
@@ -145,25 +221,89 @@ export default function AIAssistantScreen() {
     }
   };
 
+  const handleCreateSuggestedGoal = async (
+    messageId: string,
+    suggestion: GoalCreationSuggestion
+  ) => {
+    if (!currentUser || isProcessing) return;
+
+    try {
+      setIsProcessing(true);
+      const goal = await createGoalFromAssistant(suggestion);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? { ...m, goalCreatedFromSuggestion: true, createdGoal: goal }
+            : m
+        )
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-goal-ok`,
+          sender: 'ai',
+          text: `🎯 Meta **"${goal.name}"** creada por $${goal.targetAmount.toLocaleString(
+            'es-MX',
+            { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+          )}. Ya puedes abonarle desde la sección **Metas y Ahorros**.`,
+          createdGoal: goal,
+          navigateToGoals: true,
+          timestamp: formatCurrentTime(),
+        },
+      ]);
+    } catch {
+      Alert.alert('Error', 'No se pudo crear la meta de ahorro.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleUndoCreatedGoal = async (messageId: string, goalId: string) => {
+    if (!currentUser || isProcessing) return;
+
+    try {
+      setIsProcessing(true);
+      await undoGoalFromAssistant(goalId);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, reverted: true } : m))
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-goal-undo`,
+          sender: 'ai',
+          text: '↩️ Se eliminó la meta recién creada.',
+          timestamp: formatCurrentTime(),
+        },
+      ]);
+    } catch {
+      Alert.alert('Error', 'No se pudo deshacer la creación de la meta.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   if (!currentUser) {
     return (
-      <ResponsiveScreen backgroundColor={AppColors.background}>
+      <ResponsiveScreen backgroundColor={colors.background}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="chevron-back" size={20} color={AppColors.text} />
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <View style={styles.aiBadge}>
-              <Ionicons name="sparkles" size={16} color={AppColors.primary} />
+              <Ionicons name="sparkles" size={16} color={colors.primary} />
             </View>
-            <Text style={styles.headerTitle} numberOfLines={1}>Asistente IA</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              Asistente IA
+            </Text>
           </View>
           <View style={{ width: 38 }} />
         </View>
 
         <View style={styles.authEmptyContainer}>
           <View style={styles.lockIconBox}>
-            <Ionicons name="lock-closed-outline" size={34} color={AppColors.primary} />
+            <Ionicons name="lock-closed-outline" size={34} color={colors.primary} />
           </View>
           <Text style={styles.authEmptyTitle}>Inicia sesión para continuar</Text>
           <Text style={styles.authEmptyText}>
@@ -181,32 +321,44 @@ export default function AIAssistantScreen() {
   }
 
   return (
-    <ResponsiveScreen backgroundColor={AppColors.background} keyboardAvoiding>
+    <ResponsiveScreen backgroundColor={colors.background} keyboardAvoiding>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
           <View style={styles.aiBadge}>
-            <Ionicons name="sparkles" size={16} color={AppColors.primary} />
+            <Ionicons name="sparkles" size={16} color={colors.primary} />
           </View>
           <View style={{ flexShrink: 1 }}>
-            <Text style={styles.headerTitle} numberOfLines={1}>Asistente Financiero</Text>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>En línea · Datos privados</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              Asistente Financiero
+            </Text>
+            <Text style={styles.headerSubtitle} numberOfLines={1}>
+              En línea · Metas y precios
+            </Text>
           </View>
         </View>
-        <TouchableOpacity
-          style={styles.budgetShortcut}
-          onPress={() => router.push('/tabs/budget' as any)}
-        >
-          <Ionicons name="pie-chart-outline" size={19} color={AppColors.primary} />
-        </TouchableOpacity>
+        <View style={styles.headerShortcuts}>
+          <TouchableOpacity
+            style={styles.budgetShortcut}
+            onPress={() => router.push('/goals' as any)}
+          >
+            <Ionicons name="flag-outline" size={18} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.budgetShortcut}
+            onPress={() => router.push('/tabs/budget' as any)}
+          >
+            <Ionicons name="pie-chart-outline" size={18} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Indicador de aislamiento por usuario */}
       <View style={styles.privacyBanner}>
-        <Ionicons name="shield-checkmark" size={13} color={AppColors.primary} />
+        <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
         <Text style={styles.privacyText} numberOfLines={1}>
           Cuenta activa: {currentUser.email || currentUser.displayName}
         </Text>
@@ -224,10 +376,13 @@ export default function AIAssistantScreen() {
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
         renderItem={({ item }) => {
           const isAI = item.sender === 'ai';
-          const canUndo =
+          const canUndoBudget =
             !!item.budgetUpdate &&
             !item.reverted &&
             Object.keys(item.budgetUpdate.previous).length > 0;
+          const canCreateSuggestedGoal =
+            !!item.goalSuggestion && !item.goalCreatedFromSuggestion;
+          const canUndoGoal = !!item.createdGoal && !item.reverted;
 
           return (
             <View
@@ -236,8 +391,9 @@ export default function AIAssistantScreen() {
                 isAI ? styles.aiBubble : styles.userBubble,
               ]}
             >
-              <Text style={isAI ? styles.aiText : styles.userText}>{item.text}</Text>
+              {renderFormattedText(item.text, isAI ? styles.aiText : styles.userText)}
 
+              {/* Acciones de presupuesto */}
               {isAI && item.budgetUpdate && (
                 <View style={styles.actionRow}>
                   <TouchableOpacity
@@ -248,7 +404,7 @@ export default function AIAssistantScreen() {
                     <Text style={styles.actionButtonPrimaryText}>Ver Presupuesto</Text>
                   </TouchableOpacity>
 
-                  {canUndo && (
+                  {canUndoBudget && (
                     <TouchableOpacity
                       style={styles.actionButtonSecondary}
                       onPress={() =>
@@ -258,6 +414,80 @@ export default function AIAssistantScreen() {
                       <Text style={styles.actionButtonSecondaryText}>Deshacer</Text>
                     </TouchableOpacity>
                   )}
+                </View>
+              )}
+
+              {/* Acciones de metas y búsqueda de precios en tiendas */}
+              {isAI &&
+                (canCreateSuggestedGoal ||
+                  item.createdGoal ||
+                  item.navigateToGoals ||
+                  item.webSearchQuery) && (
+                  <View style={styles.actionRow}>
+                    {canCreateSuggestedGoal && (
+                      <TouchableOpacity
+                        style={styles.actionButtonPrimary}
+                        disabled={isProcessing}
+                        onPress={() =>
+                          handleCreateSuggestedGoal(item.id, item.goalSuggestion!)
+                        }
+                      >
+                        <Ionicons name="flag-outline" size={14} color="#FFFFFF" />
+                        <Text style={styles.actionButtonPrimaryText}>
+                          Crear meta: {item.goalSuggestion!.name}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {item.webSearchQuery && (
+                      <TouchableOpacity
+                        style={styles.actionButtonSecondary}
+                        onPress={() =>
+                          void openStorePriceSearch(item.webSearchQuery!, 'google')
+                        }
+                      >
+                        <Text style={styles.actionButtonSecondaryText}>
+                          Buscar en tiendas
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {(item.navigateToGoals || item.createdGoal) && (
+                      <TouchableOpacity
+                        style={styles.actionButtonSecondary}
+                        onPress={() => router.push('/goals' as any)}
+                      >
+                        <Text style={styles.actionButtonSecondaryText}>Ver Metas</Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {canUndoGoal && (
+                      <TouchableOpacity
+                        style={styles.actionButtonSecondary}
+                        disabled={isProcessing}
+                        onPress={() =>
+                          handleUndoCreatedGoal(item.id, item.createdGoal!.id)
+                        }
+                      >
+                        <Text style={styles.actionButtonSecondaryText}>Deshacer</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
+              {/* Respuestas rápidas contextuales */}
+              {isAI && item.quickReplies && item.quickReplies.length > 0 && (
+                <View style={styles.actionRow}>
+                  {item.quickReplies.map((qr) => (
+                    <TouchableOpacity
+                      key={qr.label}
+                      style={styles.quickReplyChip}
+                      disabled={isProcessing}
+                      onPress={() => handleSend(qr.prompt)}
+                    >
+                      <Text style={styles.quickReplyText}>{qr.label}</Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
               )}
 
@@ -271,8 +501,8 @@ export default function AIAssistantScreen() {
 
       {isProcessing && (
         <View style={styles.typingIndicator}>
-          <ActivityIndicator size="small" color={AppColors.primary} />
-          <Text style={styles.typingText}>Consultando tus datos...</Text>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.typingText}>Analizando tus finanzas...</Text>
         </View>
       )}
 
@@ -300,8 +530,8 @@ export default function AIAssistantScreen() {
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Pregunta o pide un presupuesto..."
-          placeholderTextColor={AppColors.textMuted}
+          placeholder="Ej. ¿Puedo comprar el iPhone 18 Pro Max?"
+          placeholderTextColor={colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={() => handleSend()}
@@ -321,259 +551,276 @@ export default function AIAssistantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: AppColors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: AppColors.border,
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    marginHorizontal: 10,
-    gap: 8,
-  },
-  aiBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    color: AppColors.income,
-    fontWeight: '600',
-  },
-  budgetShortcut: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  privacyBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 16,
-    backgroundColor: AppColors.primarySoft,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E6E0FF',
-  },
-  privacyText: {
-    fontSize: 11,
-    color: AppColors.primary,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
-  chatList: {
-    flex: 1,
-  },
-  chatContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  messageBubble: {
-    maxWidth: '85%',
-    borderRadius: 20,
-    padding: 14,
-    marginBottom: 12,
-  },
-  aiBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: AppColors.surface,
-    borderBottomLeftRadius: 6,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  userBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: AppColors.primary,
-    borderBottomRightRadius: 6,
-  },
-  aiText: {
-    fontSize: 14,
-    color: AppColors.text,
-    lineHeight: 20,
-  },
-  userText: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    lineHeight: 20,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 10,
-  },
-  actionButtonPrimary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: AppColors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  actionButtonPrimaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  actionButtonSecondary: {
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  actionButtonSecondaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.text,
-  },
-  timestamp: {
-    fontSize: 10,
-    marginTop: 6,
-    alignSelf: 'flex-end',
-  },
-  aiTimestamp: {
-    color: AppColors.textMuted,
-  },
-  userTimestamp: {
-    color: 'rgba(255, 255, 255, 0.78)',
-  },
-  typingIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingBottom: 8,
-  },
-  typingText: {
-    fontSize: 12,
-    color: AppColors.textSecondary,
-    fontWeight: '500',
-  },
-  suggestionsContainer: {
-    paddingHorizontal: 16,
-    marginBottom: 10,
-    flexGrow: 0,
-  },
-  suggestionChip: {
-    backgroundColor: AppColors.surface,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginRight: 8,
-  },
-  suggestionText: {
-    fontSize: 12,
-    color: AppColors.primary,
-    fontWeight: '600',
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: AppColors.border,
-    backgroundColor: AppColors.surface,
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 42,
-    maxHeight: 100,
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 21,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: AppColors.text,
-    marginRight: 10,
-  },
-  sendButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: AppColors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...heroShadow,
-  },
-  sendButtonDisabled: {
-    opacity: 0.5,
-  },
-  authEmptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-  },
-  lockIconBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  authEmptyTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: AppColors.text,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  authEmptyText: {
-    fontSize: 14,
-    color: AppColors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
-  },
-  loginRedirectButton: {
-    backgroundColor: AppColors.primary,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 14,
-  },
-  loginRedirectText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    backButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.background,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    headerTitleContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+      marginHorizontal: 8,
+      gap: 8,
+    },
+    aiBadge: {
+      width: 32,
+      height: 32,
+      borderRadius: 11,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    headerTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    headerSubtitle: {
+      fontSize: 11,
+      color: colors.income,
+      fontWeight: '600',
+    },
+    headerShortcuts: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    budgetShortcut: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    privacyBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 6,
+      paddingHorizontal: 16,
+      backgroundColor: colors.primarySoft,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    privacyText: {
+      fontSize: 11,
+      color: colors.primary,
+      fontWeight: '600',
+      flexShrink: 1,
+    },
+    chatList: {
+      flex: 1,
+    },
+    chatContainer: {
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+    },
+    messageBubble: {
+      maxWidth: '88%',
+      borderRadius: 20,
+      padding: 14,
+      marginBottom: 12,
+    },
+    aiBubble: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.surface,
+      borderBottomLeftRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    userBubble: {
+      alignSelf: 'flex-end',
+      backgroundColor: colors.primary,
+      borderBottomRightRadius: 6,
+    },
+    aiText: {
+      fontSize: 14,
+      color: colors.text,
+      lineHeight: 20,
+    },
+    userText: {
+      fontSize: 14,
+      color: '#FFFFFF',
+      lineHeight: 20,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: 10,
+    },
+    actionButtonPrimary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    actionButtonPrimaryText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    actionButtonSecondary: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    actionButtonSecondaryText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    quickReplyChip: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 12,
+    },
+    quickReplyText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.primary,
+    },
+    timestamp: {
+      fontSize: 10,
+      marginTop: 6,
+      alignSelf: 'flex-end',
+    },
+    aiTimestamp: {
+      color: colors.textMuted,
+    },
+    userTimestamp: {
+      color: 'rgba(255, 255, 255, 0.78)',
+    },
+    typingIndicator: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 20,
+      paddingBottom: 8,
+    },
+    typingText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+    suggestionsContainer: {
+      paddingHorizontal: 16,
+      marginBottom: 10,
+      flexGrow: 0,
+    },
+    suggestionChip: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      marginRight: 8,
+    },
+    suggestionText: {
+      fontSize: 12,
+      color: colors.primary,
+      fontWeight: '600',
+    },
+    inputContainer: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    input: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 42,
+      maxHeight: 100,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 21,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      fontSize: 14,
+      color: colors.text,
+      marginRight: 10,
+    },
+    sendButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: colors.primary,
+      justifyContent: 'center',
+      alignItems: 'center',
+      ...heroShadow,
+    },
+    sendButtonDisabled: {
+      opacity: 0.5,
+    },
+    authEmptyContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 32,
+    },
+    lockIconBox: {
+      width: 72,
+      height: 72,
+      borderRadius: 24,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    authEmptyTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+      marginTop: 16,
+      marginBottom: 8,
+    },
+    authEmptyText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 20,
+      marginBottom: 20,
+    },
+    loginRedirectButton: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 22,
+      paddingVertical: 13,
+      borderRadius: 14,
+    },
+    loginRedirectText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+  });

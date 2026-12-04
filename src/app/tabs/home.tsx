@@ -22,12 +22,18 @@ import {
   getUserFinancialSummary,
   Transaction,
 } from '../../services/firestoreService';
+import {
+  getGoalsSummary,
+  loadGoals,
+  SavingsGoal,
+} from '../../services/savingsGoalsService';
 
 export default function HomeScreen() {
   const [balance, setBalance] = useState(0);
   const [totalIncome, setTotalIncome] = useState(0);
   const [totalExpense, setTotalExpense] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(
@@ -45,11 +51,15 @@ export default function HomeScreen() {
 
     try {
       setLoading(true);
-      const summary = await getUserFinancialSummary(currentUser.uid);
+      const [summary, userGoals] = await Promise.all([
+        getUserFinancialSummary(currentUser.uid),
+        loadGoals(currentUser.uid),
+      ]);
       setBalance(summary.balance);
       setTotalIncome(summary.totalIncome);
       setTotalExpense(summary.totalExpense);
       setTransactions(summary.recentTransactions);
+      setGoals(userGoals);
     } catch (error) {
       console.error('Error al cargar datos del dashboard:', error);
     } finally {
@@ -67,6 +77,12 @@ export default function HomeScreen() {
 
   const displayName = auth.currentUser?.displayName || auth.currentUser?.email || 'Usuario';
   const initial = displayName.trim().charAt(0).toUpperCase() || 'U';
+  const goalsSummary = getGoalsSummary(goals);
+  const featuredGoal = goals.find((g) => g.currentAmount < g.targetAmount) ?? goals[0] ?? null;
+  const featuredPct =
+    featuredGoal && featuredGoal.targetAmount > 0
+      ? Math.min((featuredGoal.currentAmount / featuredGoal.targetAmount) * 100, 100)
+      : 0;
 
   return (
     <ResponsiveScreen
@@ -119,6 +135,23 @@ export default function HomeScreen() {
           ${balance.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </Text>
 
+        {goalsSummary.totalSaved > 0 && (
+          <TouchableOpacity
+            style={styles.reservedGoalsPill}
+            activeOpacity={0.8}
+            onPress={() => router.push('/goals' as any)}
+          >
+            <Ionicons name="flag" size={12} color="#E9D5FF" />
+            <Text style={styles.reservedGoalsText}>
+              Apartado en metas: -$
+              {goalsSummary.totalSaved.toLocaleString('es-MX', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <View style={styles.rowStats}>
           <View style={styles.statItem}>
             <View style={[styles.statIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.22)' }]}>
@@ -157,7 +190,17 @@ export default function HomeScreen() {
           <View style={[styles.quickActionIcon, { backgroundColor: AppColors.primarySoft }]}>
             <Ionicons name="add" size={22} color={AppColors.primary} />
           </View>
-          <Text style={styles.quickActionLabel}>Nuevo</Text>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Nuevo</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickActionItem}
+          onPress={() => router.push('/goals' as any)}
+        >
+          <View style={[styles.quickActionIcon, { backgroundColor: '#FDF2F8' }]}>
+            <Ionicons name="flag-outline" size={20} color="#EC4899" />
+          </View>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Metas</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -167,7 +210,7 @@ export default function HomeScreen() {
           <View style={[styles.quickActionIcon, { backgroundColor: AppColors.incomeSoft }]}>
             <Ionicons name="pie-chart-outline" size={20} color={AppColors.income} />
           </View>
-          <Text style={styles.quickActionLabel}>Presupuesto</Text>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Presupuesto</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -177,7 +220,7 @@ export default function HomeScreen() {
           <View style={[styles.quickActionIcon, { backgroundColor: AppColors.infoSoft }]}>
             <Ionicons name="sparkles-outline" size={20} color={AppColors.info} />
           </View>
-          <Text style={styles.quickActionLabel}>Asistente</Text>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Asistente</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -187,9 +230,49 @@ export default function HomeScreen() {
           <View style={[styles.quickActionIcon, { backgroundColor: AppColors.warningSoft }]}>
             <Ionicons name="notifications-outline" size={20} color={AppColors.warning} />
           </View>
-          <Text style={styles.quickActionLabel}>Alertas</Text>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Alertas</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Resumen rápido de Metas y Ahorros */}
+      <TouchableOpacity
+        style={styles.goalsPreviewCard}
+        activeOpacity={0.85}
+        onPress={() => router.push('/goals' as any)}
+      >
+        <View style={styles.goalsPreviewLeft}>
+          <View style={styles.goalsIconCircle}>
+            <Ionicons name="flag" size={18} color={AppColors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.goalsPreviewTopRow}>
+              <Text style={styles.goalsPreviewTitle} numberOfLines={1}>
+                {featuredGoal ? `Meta: ${featuredGoal.name}` : 'Metas y Ahorros'}
+              </Text>
+              <Text style={styles.goalsPreviewLink}>
+                {goals.length > 0 ? `${goals.length} ${goals.length === 1 ? 'meta' : 'metas'}` : 'Crear meta'}
+              </Text>
+            </View>
+            {featuredGoal ? (
+              <>
+                <View style={styles.goalsMiniTrack}>
+                  <View style={[styles.goalsMiniFill, { width: `${featuredPct}%` }]} />
+                </View>
+                <Text style={styles.goalsPreviewSub} numberOfLines={1}>
+                  ${featuredGoal.currentAmount.toLocaleString('es-MX', { maximumFractionDigits: 0 })} / $
+                  {featuredGoal.targetAmount.toLocaleString('es-MX', { maximumFractionDigits: 0 })} · Total ahorrado: $
+                  {goalsSummary.totalSaved.toLocaleString('es-MX', { maximumFractionDigits: 0 })}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.goalsPreviewSub} numberOfLines={1}>
+                Aparta dinero para un producto o meta y sigue tu avance.
+              </Text>
+            )}
+          </View>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
+      </TouchableOpacity>
 
       {/* Sección de Movimientos Recientes */}
       <View style={styles.sectionHeader}>
@@ -376,8 +459,24 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: '800',
     color: '#FFFFFF',
-    marginBottom: 18,
+    marginBottom: 10,
     letterSpacing: -0.6,
+  },
+  reservedGoalsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    marginBottom: 14,
+  },
+  reservedGoalsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.9)',
   },
   rowStats: {
     flexDirection: 'row',
@@ -441,16 +540,79 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   quickActionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
   quickActionLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: AppColors.text,
+  },
+  goalsPreviewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: AppColors.surface,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    gap: 10,
+    ...cardShadow,
+  },
+  goalsPreviewLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  goalsIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: AppColors.primarySoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  goalsPreviewTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  goalsPreviewTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.text,
+  },
+  goalsPreviewLink: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: AppColors.primary,
+  },
+  goalsMiniTrack: {
+    height: 6,
+    backgroundColor: AppColors.surfaceAlt,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  goalsMiniFill: {
+    height: '100%',
+    backgroundColor: AppColors.primary,
+    borderRadius: 3,
+  },
+  goalsPreviewSub: {
+    fontSize: 12,
+    color: AppColors.textSecondary,
+    fontWeight: '500',
   },
   sectionHeader: {
     flexDirection: 'row',

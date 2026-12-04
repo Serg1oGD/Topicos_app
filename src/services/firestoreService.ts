@@ -13,6 +13,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { auth, db } from './firebaseConfig';
+import { getGoalsSummary, loadGoals } from './savingsGoalsService';
 
 export const BUDGET_CATEGORIES = [
   'Comida',
@@ -104,12 +105,15 @@ export async function getUserTransactions(userId: string, maxItems = 50): Promis
 // ==========================================
 
 /**
- * Calcula el balance total, ingresos totales y gastos totales del usuario
+ * Calcula el balance total (descontando lo abonado a metas), ingresos totales y gastos totales del usuario
  */
 export async function getUserFinancialSummary(userId: string) {
   try {
-    const transactions = await getUserTransactions(userId, 100);
-    
+    const [transactions, goals] = await Promise.all([
+      getUserTransactions(userId, 200),
+      loadGoals(userId),
+    ]);
+
     let totalIncome = 0;
     let totalExpense = 0;
 
@@ -121,10 +125,14 @@ export async function getUserFinancialSummary(userId: string) {
       }
     });
 
-    const balance = totalIncome - totalExpense;
+    const grossBalance = totalIncome - totalExpense;
+    const totalSavedInGoals = getGoalsSummary(goals).totalSaved;
+    const balance = grossBalance - totalSavedInGoals;
 
     return {
       balance,
+      grossBalance,
+      totalSavedInGoals,
       totalIncome,
       totalExpense,
       recentTransactions: transactions.slice(0, 5), // Devuelve las 5 más recientes

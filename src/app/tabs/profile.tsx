@@ -63,6 +63,18 @@ export default function ProfileScreen() {
 
           <View style={styles.divider} />
 
+          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/goals' as any)}>
+            <View style={styles.menuLeft}>
+              <View style={[styles.iconBox, { backgroundColor: '#FDF2F8' }]}>
+                <Ionicons name="flag-outline" size={19} color="#EC4899" />
+              </View>
+              <Text style={styles.menuText}>Metas y Ahorros</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/tabs/budget' as any)}>
             <View style={styles.menuLeft}>
               <View style={[styles.iconBox, { backgroundColor: AppColors.infoSoft }]}>
