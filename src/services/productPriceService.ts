@@ -21,8 +21,9 @@ export interface ProductPriceResult {
   minMxn: number;
   maxMxn: number;
   category: GoalCategory;
-  source: 'custom' | 'catalog';
+  source: 'custom' | 'catalog' | 'live';
   alternativeHint?: string;
+  url?: string;
 }
 
 const STOP_WORDS = new Set([
@@ -177,6 +178,24 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'galaxy s24',
+    aliases: ['samsung s24', 's24'],
+    displayName: 'Samsung Galaxy S24',
+    estimatedMxn: 16999,
+    minMxn: 13999,
+    maxMxn: 21999,
+    category: 'Tecnología',
+  },
+  {
+    keyword: 'galaxy a55',
+    aliases: ['samsung a55', 'a55', 'galaxy a56'],
+    displayName: 'Samsung Galaxy A55 / A56',
+    estimatedMxn: 8499,
+    minMxn: 6999,
+    maxMxn: 9999,
+    category: 'Tecnología',
+  },
+  {
     keyword: 'galaxy z fold',
     aliases: ['z fold', 'samsung fold'],
     displayName: 'Samsung Galaxy Z Fold',
@@ -195,8 +214,26 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'motorola edge',
+    aliases: ['motorola', 'moto g'],
+    displayName: 'Smartphone Motorola',
+    estimatedMxn: 7999,
+    minMxn: 3999,
+    maxMxn: 15999,
+    category: 'Tecnología',
+  },
+  {
+    keyword: 'redmi note',
+    aliases: ['redmi note 13', 'redmi note 14', 'poco x6', 'poco x7'],
+    displayName: 'Xiaomi Redmi Note / POCO',
+    estimatedMxn: 6499,
+    minMxn: 4299,
+    maxMxn: 8999,
+    category: 'Tecnología',
+  },
+  {
     keyword: 'xiaomi',
-    aliases: ['redmi', 'poco'],
+    aliases: ['redmi', 'poco', 'xiaomi 14', 'xiaomi 15'],
     displayName: 'Smartphone Xiaomi / Redmi',
     estimatedMxn: 9999,
     minMxn: 4999,
@@ -205,11 +242,20 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'pixel',
-    aliases: ['google pixel'],
+    aliases: ['google pixel', 'pixel 9', 'pixel 8'],
     displayName: 'Google Pixel',
     estimatedMxn: 18999,
     minMxn: 13999,
     maxMxn: 24999,
+    category: 'Tecnología',
+  },
+  {
+    keyword: 'nothing phone',
+    aliases: ['nothing'],
+    displayName: 'Nothing Phone',
+    estimatedMxn: 11999,
+    minMxn: 8499,
+    maxMxn: 15999,
     category: 'Tecnología',
   },
   {
@@ -222,7 +268,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
 
-  // Cómputo & Tablets
+  // Cómputo, Tablets & Componentes PC
   {
     keyword: 'macbook pro',
     displayName: 'MacBook Pro',
@@ -234,6 +280,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'macbook air',
+    aliases: ['macbook air m3', 'macbook air m4'],
     displayName: 'MacBook Air',
     estimatedMxn: 23999,
     minMxn: 19999,
@@ -282,6 +329,14 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'ipad mini',
+    displayName: 'iPad mini',
+    estimatedMxn: 11999,
+    minMxn: 10499,
+    maxMxn: 14999,
+    category: 'Tecnología',
+  },
+  {
     keyword: 'ipad',
     displayName: 'iPad',
     estimatedMxn: 8999,
@@ -290,8 +345,17 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'kindle',
+    aliases: ['e-reader', 'lector electronico'],
+    displayName: 'Amazon Kindle',
+    estimatedMxn: 2999,
+    minMxn: 2199,
+    maxMxn: 4999,
+    category: 'Tecnología',
+  },
+  {
     keyword: 'tablet',
-    aliases: ['galaxy tab'],
+    aliases: ['galaxy tab', 'xiaomi pad'],
     displayName: 'Tablet',
     estimatedMxn: 7999,
     minMxn: 3999,
@@ -300,7 +364,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'laptop gamer',
-    aliases: ['notebook gamer'],
+    aliases: ['notebook gamer', 'asus rog', 'lenovo legion', 'hp victus', 'acer nitro'],
     displayName: 'Laptop Gamer',
     estimatedMxn: 24999,
     minMxn: 17999,
@@ -309,7 +373,17 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'laptop',
-    aliases: ['computadora portatil', 'notebook', 'thinkpad', 'ideapad'],
+    aliases: [
+      'computadora portatil',
+      'notebook',
+      'thinkpad',
+      'ideapad',
+      'vivobook',
+      'hp pavilion',
+      'dell',
+      'lenovo',
+      'asus',
+    ],
     displayName: 'Laptop',
     estimatedMxn: 14999,
     minMxn: 8999,
@@ -326,8 +400,44 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'tarjeta grafica',
+    aliases: ['rtx 4060', 'rtx 4070', 'rtx 5070', 'gpu', 'nvidia rtx'],
+    displayName: 'Tarjeta Gráfica (GPU)',
+    estimatedMxn: 11999,
+    minMxn: 6499,
+    maxMxn: 24999,
+    category: 'Tecnología',
+  },
+  {
+    keyword: 'teclado mecanico',
+    aliases: ['teclado gamer', 'keychron', 'teclado'],
+    displayName: 'Teclado Mecánico',
+    estimatedMxn: 1899,
+    minMxn: 799,
+    maxMxn: 3999,
+    category: 'Tecnología',
+  },
+  {
+    keyword: 'mouse gamer',
+    aliases: ['mouse logitech', 'raton gamer'],
+    displayName: 'Mouse Gamer / Ergonómico',
+    estimatedMxn: 1299,
+    minMxn: 599,
+    maxMxn: 2999,
+    category: 'Tecnología',
+  },
+  {
+    keyword: 'ssd',
+    aliases: ['disco duro', 'nvme', 'memoria ram'],
+    displayName: 'SSD / Almacenamiento NVMe',
+    estimatedMxn: 1799,
+    minMxn: 899,
+    maxMxn: 3999,
+    category: 'Tecnología',
+  },
+  {
     keyword: 'monitor gamer',
-    aliases: ['monitor 4k', 'monitor'],
+    aliases: ['monitor 4k', 'monitor', 'monitor curvo'],
     displayName: 'Monitor',
     estimatedMxn: 5499,
     minMxn: 2999,
@@ -336,6 +446,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'impresora',
+    aliases: ['ecotank', 'epson', 'multifuncional'],
     displayName: 'Impresora Multifuncional',
     estimatedMxn: 4299,
     minMxn: 2499,
@@ -371,7 +482,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'audifonos',
-    aliases: ['sony xm5', 'bose', 'headset'],
+    aliases: ['sony xm5', 'bose', 'headset', 'diadema', 'buds'],
     displayName: 'Audífonos Inalámbricos',
     estimatedMxn: 3999,
     minMxn: 1499,
@@ -389,7 +500,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'apple watch',
-    aliases: ['smartwatch', 'reloj inteligente', 'galaxy watch'],
+    aliases: ['smartwatch', 'reloj inteligente', 'galaxy watch', 'garmin'],
     displayName: 'Smartwatch / Apple Watch',
     estimatedMxn: 8999,
     minMxn: 3999,
@@ -397,8 +508,17 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'reloj',
+    aliases: ['casio', 'seiko', 'tissot', 'citizen'],
+    displayName: 'Reloj de Pulsera',
+    estimatedMxn: 3999,
+    minMxn: 1299,
+    maxMxn: 12999,
+    category: 'Producto',
+  },
+  {
     keyword: 'bocina',
-    aliases: ['jbl', 'alexa', 'echo dot', 'sonos'],
+    aliases: ['jbl', 'alexa', 'echo dot', 'sonos', 'partybox'],
     displayName: 'Bocina Bluetooth',
     estimatedMxn: 2999,
     minMxn: 1199,
@@ -419,7 +539,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'playstation 5',
-    aliases: ['ps5', 'play 5'],
+    aliases: ['ps5', 'play 5', 'ps5 slim'],
     displayName: 'PlayStation 5',
     estimatedMxn: 10999,
     minMxn: 9499,
@@ -464,8 +584,17 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Tecnología',
   },
   {
+    keyword: 'control',
+    aliases: ['dualsense', 'control xbox', 'control ps5', 'joycon'],
+    displayName: 'Control de Consola',
+    estimatedMxn: 1599,
+    minMxn: 1199,
+    maxMxn: 2199,
+    category: 'Tecnología',
+  },
+  {
     keyword: 'steam deck',
-    aliases: ['rog ally'],
+    aliases: ['rog ally', 'legion go'],
     displayName: 'Consola Portátil (Steam Deck / ROG Ally)',
     estimatedMxn: 12999,
     minMxn: 9999,
@@ -503,11 +632,20 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'smart tv',
-    aliases: ['tv', 'pantalla', 'television', 'lg oled', 'qled'],
+    aliases: ['tv', 'pantalla', 'television', 'lg oled', 'qled', 'roku tv'],
     displayName: 'Smart TV 55 pulgadas',
     estimatedMxn: 9499,
     minMxn: 6499,
     maxMxn: 17999,
+    category: 'Hogar',
+  },
+  {
+    keyword: 'barra de sonido',
+    aliases: ['soundbar'],
+    displayName: 'Barra de Sonido',
+    estimatedMxn: 4499,
+    minMxn: 2299,
+    maxMxn: 8999,
     category: 'Hogar',
   },
   {
@@ -520,7 +658,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'camara',
-    aliases: ['canon', 'sony alpha', 'nikon', 'gopro'],
+    aliases: ['canon', 'sony alpha', 'nikon', 'gopro', 'insta360'],
     displayName: 'Cámara Fotográfica / Acción',
     estimatedMxn: 14999,
     minMxn: 7999,
@@ -529,7 +667,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'drone',
-    aliases: ['dji'],
+    aliases: ['dji', 'dron'],
     displayName: 'Drone DJI',
     estimatedMxn: 11999,
     minMxn: 6999,
@@ -558,7 +696,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'estufa',
-    aliases: ['horno'],
+    aliases: ['horno', 'parrilla de induccion'],
     displayName: 'Estufa',
     estimatedMxn: 8999,
     minMxn: 5999,
@@ -574,6 +712,15 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Hogar',
   },
   {
+    keyword: 'licuadora',
+    aliases: ['ninja', 'nutribullet', 'procesador de alimentos'],
+    displayName: 'Licuadora / Extractor Ninja',
+    estimatedMxn: 2799,
+    minMxn: 1299,
+    maxMxn: 4999,
+    category: 'Hogar',
+  },
+  {
     keyword: 'freidora de aire',
     aliases: ['air fryer', 'airfryer', 'freidora'],
     displayName: 'Freidora de Aire',
@@ -584,7 +731,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'cafetera',
-    aliases: ['nespresso', 'espresso'],
+    aliases: ['nespresso', 'espresso', 'dolce gusto'],
     displayName: 'Cafetera Espresso',
     estimatedMxn: 3899,
     minMxn: 1699,
@@ -593,16 +740,25 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'aspiradora robot',
-    aliases: ['roomba', 'aspiradora'],
-    displayName: 'Aspiradora Robot',
+    aliases: ['roomba', 'aspiradora', 'dyson'],
+    displayName: 'Aspiradora Robot / Inalámbrica',
     estimatedMxn: 5499,
     minMxn: 2999,
-    maxMxn: 11999,
+    maxMxn: 13999,
+    category: 'Hogar',
+  },
+  {
+    keyword: 'purificador de aire',
+    aliases: ['humidificador', 'ventilador'],
+    displayName: 'Purificador de Aire / Ventilador',
+    estimatedMxn: 3299,
+    minMxn: 1499,
+    maxMxn: 6499,
     category: 'Hogar',
   },
   {
     keyword: 'colchon',
-    aliases: ['cama', 'recamara'],
+    aliases: ['cama', 'recamara', 'luuna', 'sognare'],
     displayName: 'Colchón Matrimonial / Queen',
     estimatedMxn: 8499,
     minMxn: 4999,
@@ -611,8 +767,8 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'sala',
-    aliases: ['sofa', 'sillon'],
-    displayName: 'Sala / Sofá',
+    aliases: ['sofa', 'sillon', 'comedor'],
+    displayName: 'Sala / Sofá / Comedor',
     estimatedMxn: 12999,
     minMxn: 7999,
     maxMxn: 24999,
@@ -620,10 +776,11 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'escritorio',
+    aliases: ['escritorio elevable', 'standing desk'],
     displayName: 'Escritorio',
     estimatedMxn: 3299,
     minMxn: 1799,
-    maxMxn: 6999,
+    maxMxn: 7999,
     category: 'Hogar',
   },
   {
@@ -635,11 +792,20 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     maxMxn: 13999,
     category: 'Hogar',
   },
+  {
+    keyword: 'taladro',
+    aliases: ['herramientas', 'dewalt', 'makita', 'bosch'],
+    displayName: 'Kit de Taladro / Herramientas',
+    estimatedMxn: 3499,
+    minMxn: 1699,
+    maxMxn: 6999,
+    category: 'Hogar',
+  },
 
   // Movilidad & Vehículos
   {
     keyword: 'motocicleta',
-    aliases: ['moto', 'italika', 'yamaha', 'honda moto'],
+    aliases: ['moto', 'italika', 'yamaha', 'honda moto', 'vento'],
     displayName: 'Motocicleta',
     estimatedMxn: 39999,
     minMxn: 24999,
@@ -656,12 +822,30 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Vehículo',
   },
   {
+    keyword: 'bicicleta electrica',
+    aliases: ['ebike', 'bici electrica'],
+    displayName: 'Bicicleta Eléctrica',
+    estimatedMxn: 16999,
+    minMxn: 11999,
+    maxMxn: 28999,
+    category: 'Vehículo',
+  },
+  {
     keyword: 'bicicleta',
-    aliases: ['bici'],
+    aliases: ['bici', 'bici de montana', 'bici ruta'],
     displayName: 'Bicicleta',
     estimatedMxn: 7500,
     minMxn: 3999,
     maxMxn: 18000,
+    category: 'Vehículo',
+  },
+  {
+    keyword: 'llantas',
+    aliases: ['neumaticos'],
+    displayName: 'Juego de Llantas para Auto',
+    estimatedMxn: 7800,
+    minMxn: 4800,
+    maxMxn: 14000,
     category: 'Vehículo',
   },
   {
@@ -674,10 +858,10 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Vehículo',
   },
 
-  // Moda, Viajes, Educación, Emergencia
+  // Moda, Viajes, Educación, Emergencia, Deporte
   {
     keyword: 'tenis',
-    aliases: ['nike', 'jordan', 'adidas', 'sneakers', 'zapatos'],
+    aliases: ['nike', 'jordan', 'adidas', 'sneakers', 'zapatos', 'new balance'],
     displayName: 'Tenis Deportivos / Sneakers',
     estimatedMxn: 2999,
     minMxn: 1599,
@@ -685,8 +869,26 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     category: 'Producto',
   },
   {
+    keyword: 'mochila',
+    aliases: ['maleta', 'equipaje'],
+    displayName: 'Maleta de Viaje / Mochila',
+    estimatedMxn: 2199,
+    minMxn: 999,
+    maxMxn: 4999,
+    category: 'Viaje',
+  },
+  {
+    keyword: 'lentes de sol',
+    aliases: ['ray ban', 'gafas', 'lentes'],
+    displayName: 'Lentes de Sol / Oftálmicos',
+    estimatedMxn: 3199,
+    minMxn: 1499,
+    maxMxn: 5999,
+    category: 'Producto',
+  },
+  {
     keyword: 'perfume',
-    aliases: ['locion', 'fragancia'],
+    aliases: ['locion', 'fragancia', 'dior', 'chanel'],
     displayName: 'Perfume Original',
     estimatedMxn: 2499,
     minMxn: 1399,
@@ -713,7 +915,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'viaje a cancun',
-    aliases: ['cancun', 'riviera maya', 'playa', 'vacaciones'],
+    aliases: ['cancun', 'riviera maya', 'playa', 'vacaciones', 'los cabos', 'vallarta'],
     displayName: 'Viaje a la Playa / Cancún',
     estimatedMxn: 16500,
     minMxn: 9500,
@@ -722,7 +924,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'viaje',
-    aliases: ['vuelo', 'boleto de avion'],
+    aliases: ['vuelo', 'boleto de avion', 'hotel'],
     displayName: 'Viaje / Escapada',
     estimatedMxn: 14000,
     minMxn: 6000,
@@ -740,7 +942,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'curso',
-    aliases: ['diplomado', 'certificacion', 'maestria', 'universidad'],
+    aliases: ['diplomado', 'certificacion', 'maestria', 'universidad', 'ingles'],
     displayName: 'Curso / Educación',
     estimatedMxn: 9500,
     minMxn: 2500,
@@ -749,7 +951,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'guitarra',
-    aliases: ['teclado musical', 'piano', 'instrumento'],
+    aliases: ['teclado musical', 'piano', 'instrumento', 'bajo'],
     displayName: 'Instrumento Musical',
     estimatedMxn: 6500,
     minMxn: 2999,
@@ -758,7 +960,7 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
   },
   {
     keyword: 'gimnasio',
-    aliases: ['mancuernas', 'caminadora', 'bici estatica'],
+    aliases: ['mancuernas', 'caminadora', 'bici estatica', 'pesas'],
     displayName: 'Equipo de Ejercicio / Gimnasio',
     estimatedMxn: 6999,
     minMxn: 2500,
@@ -929,6 +1131,125 @@ export async function findBestProductPrice(
   query: string
 ): Promise<ProductPriceResult | null> {
   const results = await searchProductPrices(query, 1);
+  return results[0] ?? null;
+}
+
+interface MercadoLibreItem {
+  title?: string;
+  price?: number;
+  currency_id?: string;
+  permalink?: string;
+}
+
+/**
+ * Consulta precios reales en Mercado Libre México (MLM) cuando el entorno permite
+ * acceso a la API pública; si falla o hay timeout, regresa [] para usar el catálogo local.
+ */
+export async function searchLiveProductPrices(
+  query: string,
+  maxResults = 4
+): Promise<ProductPriceResult[]> {
+  const cleanTokens = tokenize(query);
+  const cleanQuery = (cleanTokens.length > 0 ? cleanTokens.join(' ') : query).trim();
+  if (cleanQuery.length < 2) return [];
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+  try {
+    const url = `https://api.mercadolibre.com/sites/MLM/search?q=${encodeURIComponent(
+      cleanQuery
+    )}&limit=${Math.min(10, Math.max(4, maxResults * 2))}`;
+
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as { results?: MercadoLibreItem[] };
+    const items = Array.isArray(data?.results) ? data.results : [];
+
+    const valid = items.filter(
+      (it) =>
+        typeof it?.title === 'string' &&
+        it.title.trim().length > 0 &&
+        typeof it?.price === 'number' &&
+        Number.isFinite(it.price) &&
+        it.price > 0 &&
+        (!it.currency_id || it.currency_id === 'MXN')
+    );
+
+    if (valid.length === 0) return [];
+
+    const prices = valid.map((v) => v.price as number);
+    const minObserved = Math.round(Math.min(...prices));
+    const maxObserved = Math.round(Math.max(...prices));
+
+    const seen = new Set<string>();
+    const results: ProductPriceResult[] = [];
+    for (const item of valid) {
+      const title = (item.title as string).trim();
+      const key = normalizeText(title);
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const price = Math.round(item.price as number);
+      results.push({
+        displayName: title.length > 64 ? `${title.slice(0, 61)}...` : title,
+        estimatedMxn: price,
+        minMxn: Math.min(price, minObserved),
+        maxMxn: Math.max(price, maxObserved),
+        category: inferGoalCategory(`${cleanQuery} ${title}`),
+        source: 'live',
+        url: typeof item.permalink === 'string' ? item.permalink : undefined,
+      });
+      if (results.length >= maxResults) break;
+    }
+
+    return results;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Combina precios guardados por el usuario, resultados en vivo y catálogo ampliado.
+ */
+export async function searchProductPricesWithLive(
+  query: string,
+  maxResults = 8
+): Promise<ProductPriceResult[]> {
+  const [localResults, liveResults] = await Promise.all([
+    searchProductPrices(query, maxResults),
+    searchLiveProductPrices(query, Math.min(4, maxResults)),
+  ]);
+
+  const customResults = localResults.filter((item) => item.source === 'custom');
+  const catalogResults = localResults.filter((item) => item.source === 'catalog');
+
+  const combined = [...customResults, ...liveResults, ...catalogResults];
+  const seen = new Set<string>();
+  const unique: ProductPriceResult[] = [];
+
+  for (const item of combined) {
+    const key = normalizeText(item.displayName);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+    if (unique.length >= maxResults) break;
+  }
+
+  return unique;
+}
+
+export async function findBestProductPriceWithLive(
+  query: string
+): Promise<ProductPriceResult | null> {
+  const results = await searchProductPricesWithLive(query, 1);
   return results[0] ?? null;
 }
 

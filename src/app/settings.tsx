@@ -42,28 +42,30 @@ export default function SettingsScreen() {
 
   const [currency, setCurrency] = useState<'MXN' | 'USD'>('MXN');
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true);
+  const [biometricMessage, setBiometricMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    loadSettings();
+    let mounted = true;
+    Promise.all([
+      AsyncStorage.getItem(STORAGE_KEYS.CURRENCY),
+      AsyncStorage.getItem(STORAGE_KEYS.NOTIFICATIONS),
+    ])
+      .then(([storedCurrency, storedNotifications]) => {
+        if (!mounted) return;
+        if (storedCurrency === 'MXN' || storedCurrency === 'USD') {
+          setCurrency(storedCurrency);
+        }
+        if (storedNotifications !== null) {
+          setNotificationsEnabled(storedNotifications === 'true');
+        }
+      })
+      .catch((error) => {
+        console.error('Error loading settings:', error);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
-
-  const loadSettings = async () => {
-    try {
-      const [storedCurrency, storedNotifications] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEYS.CURRENCY),
-        AsyncStorage.getItem(STORAGE_KEYS.NOTIFICATIONS),
-      ]);
-
-      if (storedCurrency === 'MXN' || storedCurrency === 'USD') {
-        setCurrency(storedCurrency);
-      }
-      if (storedNotifications !== null) {
-        setNotificationsEnabled(storedNotifications === 'true');
-      }
-    } catch (error) {
-      console.error('Error loading settings:', error);
-    }
-  };
 
   const saveSetting = async (key: string, value: string) => {
     try {
@@ -89,8 +91,10 @@ export default function SettingsScreen() {
   };
 
   const handleToggleBiometrics = async (nextValue: boolean) => {
+    setBiometricMessage(null);
     const res = await toggleBiometricLock(nextValue);
     if (!res.ok && res.message) {
+      setBiometricMessage(res.message);
       Alert.alert('Autenticación biométrica', res.message);
     }
   };
@@ -186,6 +190,11 @@ export default function SettingsScreen() {
               thumbColor="#FFFFFF"
             />
           </View>
+          {biometricMessage ? (
+            <Text style={[styles.rowSubtext, { color: colors.warning, paddingBottom: 12 }]}>
+              {biometricMessage}
+            </Text>
+          ) : null}
         </View>
 
         {/* Preferencias Generales */}

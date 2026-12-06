@@ -15,9 +15,16 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
-import { AppColors, cardShadow, heroShadow } from '../constants/design';
+import { AppThemeColors, cardShadow, heroShadow } from '../constants/design';
+import { useAppTheme } from '../context/ThemeContext';
 import { auth } from '../services/firebaseConfig';
 import { getUserFinancialSummary } from '../services/firestoreService';
+import {
+  openStorePriceSearch,
+  ProductPriceResult,
+  saveCustomProductPrice,
+  searchProductPricesWithLive,
+} from '../services/productPriceService';
 import {
   addGoal,
   deleteGoal,
@@ -60,6 +67,8 @@ function addMonthsToLabel(months: number): string {
 }
 
 export default function GoalsScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const currentUser = auth.currentUser;
 
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
@@ -76,6 +85,12 @@ export default function GoalsScreen() {
   const [goalCategory, setGoalCategory] = useState<GoalCategory>('Producto');
   const [goalTargetDate, setGoalTargetDate] = useState('');
   const [savingForm, setSavingForm] = useState(false);
+
+  // Buscador de precios de productos para generar metas
+  const [priceQuery, setPriceQuery] = useState('');
+  const [searchingPrices, setSearchingPrices] = useState(false);
+  const [priceResults, setPriceResults] = useState<ProductPriceResult[]>([]);
+  const [hasSearchedPrices, setHasSearchedPrices] = useState(false);
 
   // Modal Abonar / Ajustar Ahorro
   const [depositModalVisible, setDepositModalVisible] = useState(false);
@@ -138,6 +153,9 @@ export default function GoalsScreen() {
     setGoalInitialSaved('');
     setGoalCategory('Producto');
     setGoalTargetDate('');
+    setPriceQuery('');
+    setPriceResults([]);
+    setHasSearchedPrices(false);
     setFormModalVisible(true);
   };
 
@@ -148,6 +166,9 @@ export default function GoalsScreen() {
     setGoalInitialSaved(String(goal.currentAmount));
     setGoalCategory(goal.category);
     setGoalTargetDate(goal.targetDate || '');
+    setPriceQuery('');
+    setPriceResults([]);
+    setHasSearchedPrices(false);
     setFormModalVisible(true);
   };
 
@@ -155,6 +176,33 @@ export default function GoalsScreen() {
     setGoalName(tpl.name);
     setGoalTarget(String(tpl.amount));
     setGoalCategory(tpl.category);
+  };
+
+  const handleSearchPrices = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? priceQuery ?? goalName).trim();
+    if (!q) {
+      setPriceResults([]);
+      setHasSearchedPrices(false);
+      return;
+    }
+
+    setSearchingPrices(true);
+    setHasSearchedPrices(true);
+    try {
+      const results = await searchProductPricesWithLive(q, 6);
+      setPriceResults(results);
+    } catch (error) {
+      console.error('Error buscando precios de productos:', error);
+      setPriceResults([]);
+    } finally {
+      setSearchingPrices(false);
+    }
+  };
+
+  const applyPriceResult = (item: ProductPriceResult) => {
+    setGoalName(item.displayName);
+    setGoalTarget(String(item.estimatedMxn));
+    setGoalCategory(item.category);
   };
 
   const confirmAction = (title: string, message: string): Promise<boolean> => {
@@ -219,6 +267,7 @@ export default function GoalsScreen() {
           category: goalCategory,
           targetDate: goalTargetDate.trim() || undefined,
         });
+        await saveCustomProductPrice(cleanName, targetNum, goalCategory);
       }
       setFormModalVisible(false);
       await loadData();
@@ -314,19 +363,36 @@ export default function GoalsScreen() {
     } as any);
   };
 
+  const selectedMonths = useMemo(() => {
+    for (const m of TIMEFRAME_MONTHS) {
+      if (goalTargetDate === addMonthsToLabel(m)) return m;
+    }
+    return null;
+  }, [goalTargetDate]);
+
+  const parsedTarget = parseFloat(goalTarget.replace(/,/g, ''));
+  const parsedInitial = goalInitialSaved.trim()
+    ? parseFloat(goalInitialSaved.replace(/,/g, ''))
+    : 0;
+  const monthlyEstimate =
+    selectedMonths && !isNaN(parsedTarget) && parsedTarget > 0
+      ? Math.max(0, parsedTarget - (isNaN(parsedInitial) ? 0 : parsedInitial)) /
+        selectedMonths
+      : null;
+
   if (!currentUser) {
     return (
-      <ResponsiveScreen backgroundColor={AppColors.background}>
+      <ResponsiveScreen backgroundColor={colors.background}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="chevron-back" size={20} color={AppColors.text} />
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Metas y Ahorros</Text>
           <View style={{ width: 38 }} />
         </View>
         <View style={styles.emptyAuthBox}>
           <View style={styles.emptyIconCircle}>
-            <Ionicons name="lock-closed-outline" size={32} color={AppColors.primary} />
+            <Ionicons name="lock-closed-outline" size={32} color={colors.primary} />
           </View>
           <Text style={styles.emptyTitle}>Inicia sesión para ver tus metas</Text>
           <Text style={styles.emptySubtext}>
@@ -344,11 +410,11 @@ export default function GoalsScreen() {
   }
 
   return (
-    <ResponsiveScreen backgroundColor={AppColors.background}>
+    <ResponsiveScreen backgroundColor={colors.background}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Metas y Ahorros</Text>
         <View style={styles.headerRight}>
@@ -356,7 +422,7 @@ export default function GoalsScreen() {
             style={styles.aiShortcutBtn}
             onPress={() => router.push('/ai-assistant' as any)}
           >
-            <Ionicons name="sparkles" size={18} color={AppColors.primary} />
+            <Ionicons name="sparkles" size={18} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.addHeaderBtn} onPress={openCreateModal}>
             <Ionicons name="add" size={20} color="#FFFFFF" />
@@ -366,7 +432,7 @@ export default function GoalsScreen() {
 
       {loading ? (
         <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={AppColors.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <ScrollView
@@ -441,8 +507,8 @@ export default function GoalsScreen() {
             </View>
 
             <TouchableOpacity style={styles.newGoalChip} onPress={openCreateModal}>
-              <Ionicons name="add-circle" size={16} color={AppColors.primary} />
-              <Text style={styles.newGoalChipText}>Nueva meta</Text>
+              <Ionicons name="search-outline" size={15} color={colors.primary} />
+              <Text style={styles.newGoalChipText}>Buscar y crear</Text>
             </TouchableOpacity>
           </View>
 
@@ -450,7 +516,7 @@ export default function GoalsScreen() {
           {filteredGoals.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIconCircle}>
-                <Ionicons name="rocket-outline" size={32} color={AppColors.primary} />
+                <Ionicons name="rocket-outline" size={32} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>
                 {goals.length === 0
@@ -459,12 +525,12 @@ export default function GoalsScreen() {
               </Text>
               <Text style={styles.emptySubtext}>
                 {goals.length === 0
-                  ? 'Ahorra para un iPhone 18 Pro Max, una laptop, un viaje o tu fondo de emergencia. El asistente virtual te ayudará a lograrlo.'
+                  ? 'Busca el precio de cualquier producto (iPhone, laptop, freidora, viaje, bici...) para generar tu meta automáticamente.'
                   : 'Cambia el filtro superior o agrega una nueva meta.'}
               </Text>
               <TouchableOpacity style={styles.primaryButton} onPress={openCreateModal}>
                 <Ionicons name="add" size={18} color="#FFFFFF" />
-                <Text style={styles.primaryButtonText}>Agregar meta o producto</Text>
+                <Text style={styles.primaryButtonText}>Buscar producto y crear meta</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -508,7 +574,7 @@ export default function GoalsScreen() {
 
                     {isCompleted ? (
                       <View style={styles.completedBadge}>
-                        <Ionicons name="checkmark-circle" size={14} color={AppColors.income} />
+                        <Ionicons name="checkmark-circle" size={14} color={colors.income} />
                         <Text style={styles.completedBadgeText}>Lograda</Text>
                       </View>
                     ) : (
@@ -523,7 +589,7 @@ export default function GoalsScreen() {
                         styles.progressFill,
                         {
                           width: `${pct}%`,
-                          backgroundColor: isCompleted ? AppColors.income : AppColors.primary,
+                          backgroundColor: isCompleted ? colors.income : colors.primary,
                         },
                       ]}
                     />
@@ -539,7 +605,7 @@ export default function GoalsScreen() {
                     <Text
                       style={[
                         styles.remainingText,
-                        isCompleted && { color: AppColors.income },
+                        isCompleted && { color: colors.income },
                       ]}
                     >
                       {isCompleted ? '¡Listo para comprar!' : `Faltan ${formatMoney(remaining)}`}
@@ -548,7 +614,7 @@ export default function GoalsScreen() {
 
                   {canCoverNow && (
                     <View style={styles.readyHint}>
-                      <Ionicons name="flash-outline" size={14} color={AppColors.income} />
+                      <Ionicons name="flash-outline" size={14} color={colors.income} />
                       <Text style={styles.readyHintText}>
                         Tu balance actual ({formatMoney(userBalance)}) cubre lo que falta.
                       </Text>
@@ -569,7 +635,7 @@ export default function GoalsScreen() {
                       style={styles.aiAskBtn}
                       onPress={() => askAIAboutGoal(goal)}
                     >
-                      <Ionicons name="sparkles-outline" size={15} color={AppColors.primary} />
+                      <Ionicons name="sparkles-outline" size={15} color={colors.primary} />
                       <Text style={styles.aiAskBtnText}>Plan IA</Text>
                     </TouchableOpacity>
 
@@ -577,14 +643,14 @@ export default function GoalsScreen() {
                       style={styles.iconActionBtn}
                       onPress={() => openEditModal(goal)}
                     >
-                      <Ionicons name="create-outline" size={17} color={AppColors.textSecondary} />
+                      <Ionicons name="create-outline" size={17} color={colors.textSecondary} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       style={styles.iconActionBtn}
                       onPress={() => handleDeleteGoal(goal)}
                     >
-                      <Ionicons name="trash-outline" size={17} color={AppColors.expense} />
+                      <Ionicons name="trash-outline" size={17} color={colors.expense} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -598,22 +664,22 @@ export default function GoalsScreen() {
             onPress={() =>
               router.push({
                 pathname: '/ai-assistant',
-                params: { prompt: '¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?' },
+                params: { prompt: 'Busca el precio de una freidora de aire' },
               } as any)
             }
           >
             <View style={styles.assistantBannerIcon}>
-              <Ionicons name="sparkles" size={20} color={AppColors.primary} />
+              <Ionicons name="sparkles" size={20} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.assistantBannerTitle}>
-                ¿Dudas si te alcanza para un producto?
+                ¿Quieres consultar precios o armar un plan con IA?
               </Text>
               <Text style={styles.assistantBannerSub}>
-                Pregúntale al asistente: &ldquo;¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?&rdquo;
+                Pregunta al asistente por cualquier producto para ver si te alcanza y crear la meta.
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={AppColors.primary} />
+            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -635,13 +701,108 @@ export default function GoalsScreen() {
                 {editingGoal ? 'Editar Meta' : 'Nueva Meta de Ahorro'}
               </Text>
               <TouchableOpacity onPress={() => setFormModalVisible(false)}>
-                <Ionicons name="close" size={22} color={AppColors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {!editingGoal && (
                 <>
+                  {/* Buscador de precios integrado */}
+                  <View style={styles.priceSearchBox}>
+                    <Text style={styles.priceSearchTitle}>
+                      Buscar precio de producto
+                    </Text>
+                    <Text style={styles.priceSearchSub}>
+                      Busca entre +100 productos o precios en línea para llenar tu meta al instante.
+                    </Text>
+                    <View style={styles.priceSearchRow}>
+                      <TextInput
+                        style={styles.priceSearchInput}
+                        placeholder="Ej. Laptop gamer, PS5, Licuadora Ninja..."
+                        placeholderTextColor={colors.textMuted}
+                        value={priceQuery}
+                        onChangeText={setPriceQuery}
+                        onSubmitEditing={() => void handleSearchPrices()}
+                        returnKeyType="search"
+                      />
+                      <TouchableOpacity
+                        style={styles.priceSearchBtn}
+                        onPress={() => void handleSearchPrices()}
+                        disabled={searchingPrices}
+                      >
+                        {searchingPrices ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <>
+                            <Ionicons name="search" size={16} color="#FFFFFF" />
+                            <Text style={styles.priceSearchBtnText}>Buscar</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+
+                    {priceResults.length > 0 ? (
+                      <View style={styles.priceResultsList}>
+                        {priceResults.map((item, idx) => (
+                          <TouchableOpacity
+                            key={`${item.displayName}-${idx}`}
+                            style={styles.priceResultCard}
+                            onPress={() => applyPriceResult(item)}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.priceResultName} numberOfLines={2}>
+                                {item.displayName}
+                              </Text>
+                              <Text style={styles.priceResultMeta}>
+                                {item.source === 'live'
+                                  ? 'En vivo (Mercado Libre)'
+                                  : item.source === 'custom'
+                                    ? 'Precio guardado'
+                                    : 'Catálogo MXN'}
+                                {item.maxMxn > item.minMxn
+                                  ? ` · Rango ${formatMoney(item.minMxn)} - ${formatMoney(item.maxMxn)}`
+                                  : ''}
+                              </Text>
+                            </View>
+                            <View style={styles.priceResultRight}>
+                              <Text style={styles.priceResultAmount}>
+                                {formatMoney(item.estimatedMxn)}
+                              </Text>
+                              <Text style={styles.priceUseLink}>Usar</Text>
+                            </View>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    ) : hasSearchedPrices && !searchingPrices ? (
+                      <View style={styles.noPriceBox}>
+                        <Text style={styles.noPriceText}>
+                          No encontramos coincidencias exactas. Puedes consultar en tienda y escribir el monto abajo:
+                        </Text>
+                        <View style={styles.storeLinksRow}>
+                          <TouchableOpacity
+                            style={styles.storeLinkChip}
+                            onPress={() =>
+                              void openStorePriceSearch(priceQuery || goalName, 'google')
+                            }
+                          >
+                            <Ionicons name="logo-google" size={13} color={colors.primary} />
+                            <Text style={styles.storeLinkText}>Google Shopping</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.storeLinkChip}
+                            onPress={() =>
+                              void openStorePriceSearch(priceQuery || goalName, 'mercadolibre')
+                            }
+                          >
+                            <Ionicons name="bag-outline" size={13} color={colors.primary} />
+                            <Text style={styles.storeLinkText}>Mercado Libre</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+
                   <Text style={styles.fieldLabel}>Ideas rápidas</Text>
                   <ScrollView
                     horizontal
@@ -665,7 +826,7 @@ export default function GoalsScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Ej. iPhone 18 Pro Max, Laptop, Viaje..."
-                placeholderTextColor={AppColors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 value={goalName}
                 onChangeText={(text) => {
                   setGoalName(text);
@@ -679,7 +840,7 @@ export default function GoalsScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Ej. 34999"
-                placeholderTextColor={AppColors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"
                 value={goalTarget}
                 onChangeText={setGoalTarget}
@@ -689,7 +850,7 @@ export default function GoalsScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="0"
-                placeholderTextColor={AppColors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"
                 value={goalInitialSaved}
                 onChangeText={setGoalInitialSaved}
@@ -742,6 +903,16 @@ export default function GoalsScreen() {
                 })}
               </View>
 
+              {monthlyEstimate !== null ? (
+                <View style={styles.monthlyPlanHint}>
+                  <Ionicons name="calculator-outline" size={16} color={colors.primary} />
+                  <Text style={styles.monthlyPlanText}>
+                    Ahorrando ~{formatMoney(monthlyEstimate)}/mes alcanzarías tu meta en{' '}
+                    {selectedMonths} meses.
+                  </Text>
+                </View>
+              ) : null}
+
               <TouchableOpacity
                 style={[styles.saveModalBtn, savingForm && { opacity: 0.6 }]}
                 onPress={handleSaveForm}
@@ -777,7 +948,7 @@ export default function GoalsScreen() {
                 {depositGoal?.name || 'Actualizar ahorro'}
               </Text>
               <TouchableOpacity onPress={() => setDepositModalVisible(false)}>
-                <Ionicons name="close" size={22} color={AppColors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -803,7 +974,7 @@ export default function GoalsScreen() {
                           styles.balancePreviewText,
                           {
                             marginTop: 3,
-                            color: projected < 0 ? AppColors.expense : AppColors.income,
+                            color: projected < 0 ? colors.expense : colors.income,
                           },
                         ]}
                       >
@@ -865,7 +1036,7 @@ export default function GoalsScreen() {
                   {depositMode === 'add' &&
                     depositGoal.targetAmount > depositGoal.currentAmount && (
                       <TouchableOpacity
-                        style={[styles.quickAmtChip, { backgroundColor: AppColors.incomeSoft }]}
+                        style={[styles.quickAmtChip, { backgroundColor: colors.incomeSoft }]}
                         onPress={() =>
                           void handleApplyDeposit(
                             depositGoal.targetAmount - depositGoal.currentAmount
@@ -873,7 +1044,7 @@ export default function GoalsScreen() {
                         }
                         disabled={savingDeposit}
                       >
-                        <Text style={[styles.quickAmtText, { color: AppColors.income }]}>
+                        <Text style={[styles.quickAmtText, { color: colors.income }]}>
                           Completar meta
                         </Text>
                       </TouchableOpacity>
@@ -884,7 +1055,7 @@ export default function GoalsScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Ej. 750"
-                  placeholderTextColor={AppColors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   keyboardType="decimal-pad"
                   value={depositAmount}
                   onChangeText={setDepositAmount}
@@ -912,604 +1083,741 @@ export default function GoalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: AppColors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: AppColors.border,
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  aiShortcutBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addHeaderBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 32,
-  },
-  heroCard: {
-    backgroundColor: AppColors.primary,
-    borderRadius: 24,
-    padding: 20,
-    marginBottom: 18,
-    overflow: 'hidden',
-    ...heroShadow,
-  },
-  heroDecorOne: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    top: -50,
-    right: -35,
-  },
-  heroDecorTwo: {
-    position: 'absolute',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    bottom: -40,
-    left: -25,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-  },
-  heroEyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.82)',
-    marginBottom: 4,
-  },
-  heroAmount: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-  },
-  heroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  heroBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  heroProgressTrack: {
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-  heroProgressFill: {
-    height: '100%',
-    backgroundColor: '#6EE7B7',
-    borderRadius: 5,
-  },
-  heroFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  heroMetaText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.88)',
-    fontWeight: '600',
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-    gap: 8,
-  },
-  filterPills: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  filterPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 14,
-    backgroundColor: AppColors.surface,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  filterPillActive: {
-    backgroundColor: AppColors.primary,
-    borderColor: AppColors.primary,
-  },
-  filterPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AppColors.textSecondary,
-  },
-  filterPillTextActive: {
-    color: '#FFFFFF',
-  },
-  newGoalChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: AppColors.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 14,
-  },
-  newGoalChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.primary,
-  },
-  goalCard: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  goalHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  goalIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  goalTitleBlock: {
-    flex: 1,
-    marginRight: 8,
-  },
-  goalName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: AppColors.text,
-    marginBottom: 4,
-  },
-  goalTagsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  categoryTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  categoryTagText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  targetDateText: {
-    fontSize: 11,
-    color: AppColors.textSecondary,
-    fontWeight: '500',
-  },
-  pctLabel: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: AppColors.primary,
-  },
-  completedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: AppColors.incomeSoft,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  completedBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: AppColors.income,
-  },
-  progressTrack: {
-    height: 9,
-    backgroundColor: AppColors.surfaceAlt,
-    borderRadius: 5,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 5,
-  },
-  amountsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 12,
-  },
-  savedAmountText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  targetAmountText: {
-    fontWeight: '600',
-    color: AppColors.textSecondary,
-  },
-  remainingText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.textSecondary,
-  },
-  readyHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: AppColors.incomeSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  readyHintText: {
-    fontSize: 12,
-    color: AppColors.income,
-    fontWeight: '600',
-    flex: 1,
-  },
-  goalActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: AppColors.border,
-  },
-  depositBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: AppColors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  depositBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  aiAskBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: AppColors.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginRight: 'auto',
-  },
-  aiAskBtnText: {
-    color: AppColors.primary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  iconActionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: AppColors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyCard: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 22,
-    padding: 28,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    marginBottom: 16,
-    ...cardShadow,
-  },
-  emptyAuthBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-  },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: AppColors.text,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  emptySubtext: {
-    fontSize: 13,
-    color: AppColors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 18,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: AppColors.primary,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 14,
-    ...heroShadow,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  assistantBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: AppColors.primarySoft,
-    borderRadius: 18,
-    padding: 14,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: '#E2DCFF',
-  },
-  assistantBannerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: AppColors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  assistantBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: AppColors.text,
-    marginBottom: 2,
-  },
-  assistantBannerSub: {
-    fontSize: 12,
-    color: AppColors.textSecondary,
-    lineHeight: 17,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 24, 39, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  modalBackdropCenter: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 24, 39, 0.45)',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  modalCard: {
-    backgroundColor: AppColors.surface,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 20,
-    maxHeight: '88%',
-  },
-  depositCard: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 24,
-    padding: 20,
-    maxWidth: 460,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: AppColors.text,
-    flex: 1,
-    marginRight: 8,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.textSecondary,
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  input: {
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 15,
-    color: AppColors.text,
-    marginBottom: 14,
-  },
-  templateChip: {
-    backgroundColor: AppColors.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    marginRight: 8,
-  },
-  templateChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.primary,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 16,
-  },
-  choiceChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 12,
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  choiceChipSelected: {
-    backgroundColor: AppColors.primary,
-    borderColor: AppColors.primary,
-  },
-  choiceChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AppColors.text,
-  },
-  choiceChipTextSelected: {
-    color: '#FFFFFF',
-  },
-  saveModalBtn: {
-    backgroundColor: AppColors.primary,
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 4,
-    ...heroShadow,
-  },
-  saveModalBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  depositSubtext: {
-    fontSize: 13,
-    color: AppColors.textSecondary,
-    marginBottom: 10,
-  },
-  balancePreviewBox: {
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    marginBottom: 12,
-  },
-  balancePreviewText: {
-    fontSize: 12,
-    color: AppColors.text,
-    fontWeight: '600',
-  },
-  modeSwitchRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  modeBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: AppColors.background,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  modeBtnActiveAdd: {
-    backgroundColor: AppColors.income,
-    borderColor: AppColors.income,
-  },
-  modeBtnActiveWithdraw: {
-    backgroundColor: AppColors.expense,
-    borderColor: AppColors.expense,
-  },
-  modeBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AppColors.textSecondary,
-  },
-  modeBtnTextActive: {
-    color: '#FFFFFF',
-  },
-  quickAmtChip: {
-    backgroundColor: AppColors.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  quickAmtText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AppColors.primary,
-  },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    backButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.background,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    headerTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    aiShortcutBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    addHeaderBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.primary,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    loaderContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    scrollContainer: {
+      paddingHorizontal: 20,
+      paddingTop: 18,
+      paddingBottom: 32,
+    },
+    heroCard: {
+      backgroundColor: colors.primary,
+      borderRadius: 24,
+      padding: 20,
+      marginBottom: 18,
+      overflow: 'hidden',
+      ...heroShadow,
+    },
+    heroDecorOne: {
+      position: 'absolute',
+      width: 150,
+      height: 150,
+      borderRadius: 75,
+      backgroundColor: 'rgba(255,255,255,0.08)',
+      top: -50,
+      right: -35,
+    },
+    heroDecorTwo: {
+      position: 'absolute',
+      width: 100,
+      height: 100,
+      borderRadius: 50,
+      backgroundColor: 'rgba(255,255,255,0.06)',
+      bottom: -40,
+      left: -25,
+    },
+    heroTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 14,
+    },
+    heroEyebrow: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: 'rgba(255,255,255,0.82)',
+      marginBottom: 4,
+    },
+    heroAmount: {
+      fontSize: 30,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      letterSpacing: -0.5,
+    },
+    heroBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: 'rgba(255,255,255,0.18)',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 12,
+    },
+    heroBadgeText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    heroProgressTrack: {
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: 'rgba(255,255,255,0.22)',
+      overflow: 'hidden',
+      marginBottom: 10,
+    },
+    heroProgressFill: {
+      height: '100%',
+      backgroundColor: '#6EE7B7',
+      borderRadius: 5,
+    },
+    heroFooterRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    heroMetaText: {
+      fontSize: 12,
+      color: 'rgba(255,255,255,0.88)',
+      fontWeight: '600',
+    },
+    controlsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 14,
+      gap: 8,
+    },
+    filterPills: {
+      flexDirection: 'row',
+      gap: 6,
+      flexWrap: 'wrap',
+    },
+    filterPill: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterPillActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    filterPillText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    filterPillTextActive: {
+      color: '#FFFFFF',
+    },
+    newGoalChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 14,
+    },
+    newGoalChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    goalCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 16,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    goalHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    goalIconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    goalTitleBlock: {
+      flex: 1,
+      marginRight: 8,
+    },
+    goalName: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 4,
+    },
+    goalTagsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    categoryTag: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 8,
+    },
+    categoryTagText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    targetDateText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+    pctLabel: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.primary,
+    },
+    completedBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.incomeSoft,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 10,
+    },
+    completedBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.income,
+    },
+    progressTrack: {
+      height: 9,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 5,
+      overflow: 'hidden',
+      marginBottom: 8,
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 5,
+    },
+    amountsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 12,
+    },
+    savedAmountText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    targetAmountText: {
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    remainingText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    readyHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.incomeSoft,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 10,
+      marginBottom: 12,
+    },
+    readyHintText: {
+      fontSize: 12,
+      color: colors.income,
+      fontWeight: '600',
+      flex: 1,
+    },
+    goalActionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    depositBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    depositBtnText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    aiAskBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      marginRight: 'auto',
+    },
+    aiAskBtnText: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    iconActionBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.background,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      padding: 28,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginBottom: 16,
+      ...cardShadow,
+    },
+    emptyAuthBox: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 32,
+    },
+    emptyIconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: 22,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    emptyTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+      textAlign: 'center',
+      marginBottom: 6,
+    },
+    emptySubtext: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+      marginBottom: 18,
+    },
+    primaryButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 18,
+      paddingVertical: 12,
+      borderRadius: 14,
+      ...heroShadow,
+    },
+    primaryButtonText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    assistantBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.primarySoft,
+      borderRadius: 18,
+      padding: 14,
+      marginTop: 6,
+      borderWidth: 1,
+      borderColor: colors.primaryLight,
+    },
+    assistantBannerIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    assistantBannerTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 2,
+    },
+    assistantBannerSub: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 17,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(17, 24, 39, 0.5)',
+      justifyContent: 'flex-end',
+    },
+    modalBackdropCenter: {
+      flex: 1,
+      backgroundColor: 'rgba(17, 24, 39, 0.5)',
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      padding: 20,
+      maxHeight: '90%',
+      borderTopWidth: 1,
+      borderColor: colors.border,
+    },
+    depositCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 20,
+      maxWidth: 460,
+      width: '100%',
+      alignSelf: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+      flex: 1,
+      marginRight: 8,
+    },
+    priceSearchBox: {
+      backgroundColor: colors.background,
+      borderRadius: 16,
+      padding: 12,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    priceSearchTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 2,
+    },
+    priceSearchSub: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginBottom: 10,
+      lineHeight: 15,
+    },
+    priceSearchRow: {
+      flexDirection: 'row',
+      gap: 8,
+      alignItems: 'center',
+    },
+    priceSearchInput: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 14,
+      color: colors.text,
+    },
+    priceSearchBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 13,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    priceSearchBtnText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    priceResultsList: {
+      marginTop: 10,
+      gap: 8,
+    },
+    priceResultCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    priceResultName: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    priceResultMeta: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    priceResultRight: {
+      alignItems: 'flex-end',
+    },
+    priceResultAmount: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.primary,
+    },
+    priceUseLink: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.income,
+      marginTop: 2,
+    },
+    noPriceBox: {
+      marginTop: 10,
+      gap: 8,
+    },
+    noPriceText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 16,
+    },
+    storeLinksRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    storeLinkChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+    },
+    storeLinkText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    fieldLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      marginBottom: 6,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    input: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      fontSize: 15,
+      color: colors.text,
+      marginBottom: 14,
+    },
+    templateChip: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 12,
+      marginRight: 8,
+    },
+    templateChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    chipsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 16,
+    },
+    choiceChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 12,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    choiceChipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    choiceChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.text,
+    },
+    choiceChipTextSelected: {
+      color: '#FFFFFF',
+    },
+    monthlyPlanHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      marginBottom: 14,
+    },
+    monthlyPlanText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.text,
+    },
+    saveModalBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 16,
+      paddingVertical: 14,
+      alignItems: 'center',
+      marginTop: 4,
+      ...heroShadow,
+    },
+    saveModalBtnText: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    depositSubtext: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 10,
+    },
+    balancePreviewBox: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      marginBottom: 12,
+    },
+    balancePreviewText: {
+      fontSize: 12,
+      color: colors.text,
+      fontWeight: '600',
+    },
+    modeSwitchRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 14,
+    },
+    modeBtn: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 12,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modeBtnActiveAdd: {
+      backgroundColor: colors.income,
+      borderColor: colors.income,
+    },
+    modeBtnActiveWithdraw: {
+      backgroundColor: colors.expense,
+      borderColor: colors.expense,
+    },
+    modeBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    modeBtnTextActive: {
+      color: '#FFFFFF',
+    },
+    quickAmtChip: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    quickAmtText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+  });

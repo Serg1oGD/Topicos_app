@@ -46,8 +46,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (Platform.OS !== 'web') {
       SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+    } else if (typeof document !== 'undefined') {
+      document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+      document.body.style.backgroundColor = colors.background;
     }
-  }, [colors.background]);
+  }, [colors.background, isDark]);
 
   const setThemeMode = useCallback(async (mode: ThemeMode) => {
     setThemeModeState(mode);

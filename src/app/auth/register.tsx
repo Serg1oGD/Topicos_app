@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -12,10 +12,14 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
-import { AppColors, cardShadow, heroShadow } from '../../constants/design';
+import { AppThemeColors, cardShadow, heroShadow } from '../../constants/design';
+import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
 
 export default function RegisterScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -70,7 +74,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <ResponsiveScreen backgroundColor={AppColors.background} maxWidth={480} keyboardAvoiding>
+    <ResponsiveScreen backgroundColor={colors.background} maxWidth={480} keyboardAvoiding>
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
@@ -79,7 +83,7 @@ export default function RegisterScreen() {
         {/* Cabecera */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="chevron-back" size={22} color={AppColors.text} />
+            <Ionicons name="chevron-back" size={22} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextBlock}>
             <Text style={styles.title}>Crea tu cuenta</Text>
@@ -94,13 +98,13 @@ export default function RegisterScreen() {
             <Ionicons
               name="person-outline"
               size={19}
-              color={AppColors.textSecondary}
+              color={colors.textSecondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
               placeholder="Tu nombre"
-              placeholderTextColor={AppColors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={name}
               onChangeText={setName}
             />
@@ -111,13 +115,13 @@ export default function RegisterScreen() {
             <Ionicons
               name="mail-outline"
               size={19}
-              color={AppColors.textSecondary}
+              color={colors.textSecondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
               placeholder="tucorreo@email.com"
-              placeholderTextColor={AppColors.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -130,13 +134,13 @@ export default function RegisterScreen() {
             <Ionicons
               name="lock-closed-outline"
               size={19}
-              color={AppColors.textSecondary}
+              color={colors.textSecondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
               placeholder="Mínimo 6 caracteres"
-              placeholderTextColor={AppColors.textMuted}
+              placeholderTextColor={colors.textMuted}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
@@ -145,7 +149,7 @@ export default function RegisterScreen() {
               <Ionicons
                 name={showPassword ? 'eye-outline' : 'eye-off-outline'}
                 size={20}
-                color={AppColors.textSecondary}
+                color={colors.textSecondary}
               />
             </TouchableOpacity>
           </View>
@@ -155,13 +159,13 @@ export default function RegisterScreen() {
             <Ionicons
               name="shield-checkmark-outline"
               size={19}
-              color={AppColors.textSecondary}
+              color={colors.textSecondary}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
               placeholder="Repite tu contraseña"
-              placeholderTextColor={AppColors.textMuted}
+              placeholderTextColor={colors.textMuted}
               secureTextEntry={!showPassword}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
@@ -193,109 +197,110 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContainer: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 28,
-  },
-  header: {
-    marginBottom: 22,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: AppColors.surface,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  headerTextBlock: {
-    paddingHorizontal: 2,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: AppColors.text,
-    letterSpacing: -0.4,
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: AppColors.textSecondary,
-  },
-  formCard: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 24,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: AppColors.text,
-    marginBottom: 6,
-    marginLeft: 2,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 50,
-    marginBottom: 16,
-  },
-  inputIcon: {
-    marginRight: 10,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: AppColors.text,
-  },
-  eyeButton: {
-    padding: 4,
-  },
-  primaryButton: {
-    backgroundColor: AppColors.primary,
-    borderRadius: 14,
-    height: 52,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
-    ...heroShadow,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  footerText: {
-    fontSize: 14,
-    color: AppColors.textSecondary,
-  },
-  linkText: {
-    fontSize: 14,
-    color: AppColors.primary,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    scrollContainer: {
+      flexGrow: 1,
+      paddingHorizontal: 20,
+      paddingTop: 18,
+      paddingBottom: 28,
+    },
+    header: {
+      marginBottom: 22,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    headerTextBlock: {
+      paddingHorizontal: 2,
+    },
+    title: {
+      fontSize: 26,
+      fontWeight: '800',
+      color: colors.text,
+      letterSpacing: -0.4,
+      marginBottom: 4,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    formCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 22,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.text,
+      marginBottom: 6,
+      marginLeft: 2,
+    },
+    inputContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      height: 50,
+      marginBottom: 16,
+    },
+    inputIcon: {
+      marginRight: 10,
+    },
+    input: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.text,
+    },
+    eyeButton: {
+      padding: 4,
+    },
+    primaryButton: {
+      backgroundColor: colors.primary,
+      borderRadius: 14,
+      height: 52,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 8,
+      ...heroShadow,
+    },
+    disabledButton: {
+      opacity: 0.6,
+    },
+    primaryButtonText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    footer: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginTop: 24,
+    },
+    footerText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    linkText: {
+      fontSize: 14,
+      color: colors.primary,
+      fontWeight: '700',
+    },
+  });

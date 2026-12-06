@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// ControlFin: cada usuario solo puede leer y modificar sus propios datos.
+// Esta es la barrera real de privacidad (el cliente no es suficiente).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /transactions/{transactionId} {
+      allow read, update, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+    }
+
+    match /budgets/{budgetId} {
+      allow read, update, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+    }
+
+    match /goals/{goalId} {
+      allow read, update, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+    }
+
+    // Deniega cualquier colección no contemplada.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

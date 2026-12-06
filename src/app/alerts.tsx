@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   FlatList,
   StyleSheet,
@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../components/responsive-screen';
-import { AppColors, cardShadow } from '../constants/design';
+import { AppThemeColors, cardShadow } from '../constants/design';
+import { useAppTheme } from '../context/ThemeContext';
 
 interface NotificationItem {
   id: string;
@@ -48,23 +49,26 @@ const NOTIFICATIONS: NotificationItem[] = [
 ];
 
 export default function NotificationsScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const getIconConfig = (type: NotificationItem['type']) => {
     switch (type) {
       case 'warning':
-        return { name: 'warning-outline' as const, color: AppColors.expense, bg: AppColors.expenseSoft };
+        return { name: 'warning-outline' as const, color: colors.expense, bg: colors.expenseSoft };
       case 'info':
-        return { name: 'sparkles-outline' as const, color: AppColors.primary, bg: AppColors.primarySoft };
+        return { name: 'sparkles-outline' as const, color: colors.primary, bg: colors.primarySoft };
       case 'success':
-        return { name: 'checkmark-circle-outline' as const, color: AppColors.income, bg: AppColors.incomeSoft };
+        return { name: 'checkmark-circle-outline' as const, color: colors.income, bg: colors.incomeSoft };
     }
   };
 
   return (
-    <ResponsiveScreen backgroundColor={AppColors.background}>
+    <ResponsiveScreen backgroundColor={colors.background}>
       {/* Encabezado */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={20} color={AppColors.text} />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Centro de Alertas</Text>
         <View style={{ width: 38 }} />
@@ -101,93 +105,94 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: AppColors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: AppColors.border,
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  listContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 24,
-  },
-  notificationCard: {
-    flexDirection: 'row',
-    backgroundColor: AppColors.surface,
-    borderRadius: 18,
-    padding: 15,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  unreadCard: {
-    borderColor: '#D9D0FF',
-    backgroundColor: '#FAF8FF',
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  content: {
-    flex: 1,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-    gap: 8,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 6,
-  },
-  unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: AppColors.primary,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: AppColors.text,
-    flexShrink: 1,
-  },
-  time: {
-    fontSize: 11,
-    color: AppColors.textMuted,
-    fontWeight: '500',
-  },
-  message: {
-    fontSize: 13,
-    color: AppColors.textSecondary,
-    lineHeight: 18,
-  },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    backButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.background,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    headerTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    listContainer: {
+      paddingHorizontal: 20,
+      paddingTop: 18,
+      paddingBottom: 24,
+    },
+    notificationCard: {
+      flexDirection: 'row',
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 15,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    unreadCard: {
+      borderColor: colors.primaryLight,
+      backgroundColor: colors.primarySoft,
+    },
+    iconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    content: {
+      flex: 1,
+    },
+    topRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 4,
+      gap: 8,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+      gap: 6,
+    },
+    unreadDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.primary,
+    },
+    title: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.text,
+      flexShrink: 1,
+    },
+    time: {
+      fontSize: 11,
+      color: colors.textMuted,
+      fontWeight: '500',
+    },
+    message: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+  });
