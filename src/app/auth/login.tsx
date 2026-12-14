@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import { BrandLogo } from '../../components/BrandLogo';
 import { AppThemeColors, cardShadow, heroShadow } from '../../constants/design';
 import { useBiometricLock } from '../../context/BiometricContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -84,13 +85,27 @@ export default function LoginScreen() {
       >
         {/* Encabezado de marca */}
         <View style={styles.header}>
-          <View style={styles.brandBadge}>
-            <Ionicons name="wallet" size={28} color="#FFFFFF" />
+          <View style={styles.logoHalo}>
+            <BrandLogo variant="brand" size={76} showGlow />
           </View>
           <Text style={styles.title}>¡Bienvenido a ControlFin!</Text>
           <Text style={styles.subtitle}>
-            Inicia sesión para gestionar tus ingresos, gastos y metas
+            Controla tus gastos, analiza tus finanzas e impulsa tus metas con IA
           </Text>
+          <View style={styles.highlightsRow}>
+            <View style={styles.highlightPill}>
+              <Ionicons name="analytics-outline" size={13} color={colors.primary} />
+              <Text style={styles.highlightText}>Análisis</Text>
+            </View>
+            <View style={styles.highlightPill}>
+              <Ionicons name="sparkles-outline" size={13} color={colors.income} />
+              <Text style={styles.highlightText}>Asistente IA</Text>
+            </View>
+            <View style={styles.highlightPill}>
+              <Ionicons name="trending-up-outline" size={13} color={colors.info} />
+              <Text style={styles.highlightText}>Inversiones</Text>
+            </View>
+          </View>
         </View>
 
         {/* Tarjeta de formulario */}
@@ -238,17 +253,36 @@ const createStyles = (colors: AppThemeColors) =>
     },
     header: {
       alignItems: 'center',
-      marginBottom: 24,
+      marginBottom: 22,
     },
-    brandBadge: {
-      width: 60,
-      height: 60,
-      borderRadius: 20,
-      backgroundColor: colors.primary,
+    logoHalo: {
+      padding: 6,
+      borderRadius: 28,
+      backgroundColor: colors.primarySoft,
+      marginBottom: 14,
+    },
+    highlightsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'center',
+      gap: 8,
+      marginTop: 12,
+    },
+    highlightPill: {
+      flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: 16,
-      ...heroShadow,
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    highlightText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
     },
     title: {
       fontSize: 26,

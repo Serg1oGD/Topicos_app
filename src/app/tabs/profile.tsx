@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import { BrandLogo } from '../../components/BrandLogo';
 import { AppThemeColors, cardShadow, heroShadow } from '../../constants/design';
 import { useBiometricLock } from '../../context/BiometricContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
     <ResponsiveScreen backgroundColor={colors.background} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Mi Perfil</Text>
+        <BrandLogo variant="brand" size={34} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
@@ -109,12 +111,24 @@ export default function ProfileScreen() {
 
           <View style={styles.divider} />
 
+          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/tabs/stats' as any)}>
+            <View style={styles.menuLeft}>
+              <View style={[styles.iconBox, { backgroundColor: colors.infoSoft }]}>
+                <Ionicons name="analytics-outline" size={19} color={colors.info} />
+              </View>
+              <Text style={styles.menuText}>Análisis de Gastos</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
           <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/ai-analysis' as any)}>
             <View style={styles.menuLeft}>
               <View style={[styles.iconBox, { backgroundColor: colors.incomeSoft }]}>
                 <Ionicons name="sparkles-outline" size={19} color={colors.income} />
               </View>
-              <Text style={styles.menuText}>Análisis Inteligente IA</Text>
+              <Text style={styles.menuText}>Diagnóstico Financiero IA</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -181,6 +195,9 @@ export default function ProfileScreen() {
 const createStyles = (colors: AppThemeColors) =>
   StyleSheet.create({
     header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
       paddingHorizontal: 20,
       paddingTop: 14,
       paddingBottom: 8,

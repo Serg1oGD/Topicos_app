@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { BrandLogo } from '../components/BrandLogo';
 import { ResponsiveScreen } from '../components/responsive-screen';
 import { AppThemeColors, cardShadow, heroShadow } from '../constants/design';
 import { useAppTheme } from '../context/ThemeContext';
@@ -28,7 +29,10 @@ import {
   undoGoalFromAssistant,
 } from '../services/aiAssistantService';
 import { auth } from '../services/firebaseConfig';
-import { openStorePriceSearch } from '../services/productPriceService';
+import {
+  openStorePriceSearch,
+  ProductPriceResult,
+} from '../services/productPriceService';
 import { SavingsGoal } from '../services/savingsGoalsService';
 
 interface Message {
@@ -40,18 +44,21 @@ interface Message {
   createdGoal?: SavingsGoal;
   goalSuggestion?: GoalCreationSuggestion;
   navigateToGoals?: boolean;
+  navigateToAnalysis?: boolean;
   webSearchQuery?: string;
+  priceResults?: ProductPriceResult[];
   quickReplies?: AssistantQuickAction[];
   reverted?: boolean;
   goalCreatedFromSuggestion?: boolean;
 }
 
 const SUGGESTIONS = [
-  '¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?',
   'Busca el precio de una freidora de aire',
-  '¿Cómo van mis metas?',
-  '¿Cuál es mi balance?',
-  '¿Cómo puedo ahorrar más?',
+  'Analiza mis gastos',
+  '¿En qué me conviene invertir?',
+  '¿Cómo manejo mi bankroll en apuestas?',
+  'Busca el precio de Bitcoin',
+  '¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?',
   'Crea mi presupuesto',
 ];
 
@@ -68,9 +75,15 @@ function createWelcomeMessage(user: User): Message {
     id: `welcome-${user.uid}`,
     sender: 'ai',
     text:
-      `¡Hola ${name}! Soy tu asistente financiero virtual.\n\n` +
-      'Puedes preguntarme cosas casuales como **"¿Puedo comprar el iPhone 18 Pro Max con el dinero que tengo?"**, buscar precios de productos, revisar tus metas o pedir consejos de ahorro.',
+      `¡Hola ${name}! Soy **ControlFin IA**, tu asesor financiero personal 👋\n\n` +
+      'Podemos platicar de forma natural sobre tus finanzas. Pídeme cosas como **buscar el precio por nombre** de cualquier producto o cripto/acción, **analizar tus gastos**, planear **inversiones** (CETES, ETFs) o calcular tu bankroll y momios en **apuestas**.',
     timestamp: formatCurrentTime(),
+    quickReplies: [
+      { label: 'Analiza mis gastos', prompt: 'Analiza mis gastos' },
+      { label: 'Buscar precio', prompt: 'Busca el precio de unos AirPods Pro' },
+      { label: 'Inversiones', prompt: '¿En qué me conviene invertir mi dinero?' },
+      { label: 'Apuestas y bankroll', prompt: '¿Cómo manejo mi bankroll en apuestas?' },
+    ],
   };
 }
 
@@ -158,7 +171,9 @@ export default function AIAssistantScreen() {
           createdGoal: reply.createdGoal,
           goalSuggestion: reply.goalSuggestion,
           navigateToGoals: reply.navigateToGoals,
+          navigateToAnalysis: reply.navigateToAnalysis,
           webSearchQuery: reply.webSearchQuery,
+          priceResults: reply.priceResults,
           quickReplies: reply.quickReplies,
         };
         setMessages((prev) => [...prev, aiMsg]);
@@ -291,9 +306,7 @@ export default function AIAssistantScreen() {
             <Ionicons name="chevron-back" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
-            <View style={styles.aiBadge}>
-              <Ionicons name="sparkles" size={16} color={colors.primary} />
-            </View>
+            <BrandLogo variant="assistant" size={32} />
             <Text style={styles.headerTitle} numberOfLines={1}>
               Asistente IA
             </Text>
@@ -328,19 +341,23 @@ export default function AIAssistantScreen() {
           <Ionicons name="chevron-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <View style={styles.aiBadge}>
-            <Ionicons name="sparkles" size={16} color={colors.primary} />
-          </View>
+          <BrandLogo variant="assistant" size={34} showGlow />
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.headerTitle} numberOfLines={1}>
-              Asistente Financiero
+              ControlFin IA
             </Text>
             <Text style={styles.headerSubtitle} numberOfLines={1}>
-              En línea · Metas y precios
+              Precios, gastos, apuestas e inversiones
             </Text>
           </View>
         </View>
         <View style={styles.headerShortcuts}>
+          <TouchableOpacity
+            style={styles.budgetShortcut}
+            onPress={() => router.push('/tabs/stats' as any)}
+          >
+            <Ionicons name="analytics-outline" size={18} color={colors.primary} />
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.budgetShortcut}
             onPress={() => router.push('/goals' as any)}
@@ -417,11 +434,62 @@ export default function AIAssistantScreen() {
                 </View>
               )}
 
-              {/* Acciones de metas y búsqueda de precios en tiendas */}
+              {/* Tarjetas de precios encontrados por nombre */}
+              {isAI && item.priceResults && item.priceResults.length > 0 && (
+                <View style={styles.priceListWrap}>
+                  {item.priceResults.slice(0, 4).map((p, idx) => {
+                    const sourceText =
+                      p.source === 'live'
+                        ? 'En vivo'
+                        : p.source === 'custom'
+                          ? 'Guardado'
+                          : 'Referencia';
+                    return (
+                      <View key={`${p.displayName}-${idx}`} style={styles.priceCard}>
+                        <View style={styles.priceCardTop}>
+                          <Text style={styles.priceCardTitle} numberOfLines={1}>
+                            {p.displayName}
+                          </Text>
+                          <View style={styles.priceSourceBadge}>
+                            <Text style={styles.priceSourceText}>{sourceText}</Text>
+                          </View>
+                        </View>
+                        <View style={styles.priceCardBottom}>
+                          <View>
+                            <Text style={styles.priceAmount}>
+                              ${p.estimatedMxn.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </Text>
+                            {p.maxMxn > p.minMxn && (
+                              <Text style={styles.priceRange}>
+                                Rango: ${p.minMxn.toLocaleString('es-MX')} – ${p.maxMxn.toLocaleString('es-MX')}
+                              </Text>
+                            )}
+                          </View>
+                          {p.assetType !== 'crypto' && p.assetType !== 'fx' && (
+                            <TouchableOpacity
+                              style={styles.priceGoalChip}
+                              disabled={isProcessing}
+                              onPress={() =>
+                                handleSend(`Crea una meta para ${p.displayName} de ${p.estimatedMxn}`)
+                              }
+                            >
+                              <Ionicons name="flag-outline" size={12} color={colors.primary} />
+                              <Text style={styles.priceGoalChipText}>Meta</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Acciones de metas, análisis y búsqueda de precios en tiendas */}
               {isAI &&
                 (canCreateSuggestedGoal ||
                   item.createdGoal ||
                   item.navigateToGoals ||
+                  item.navigateToAnalysis ||
                   item.webSearchQuery) && (
                   <View style={styles.actionRow}>
                     {canCreateSuggestedGoal && (
@@ -439,17 +507,43 @@ export default function AIAssistantScreen() {
                       </TouchableOpacity>
                     )}
 
-                    {item.webSearchQuery && (
+                    {item.navigateToAnalysis && (
                       <TouchableOpacity
-                        style={styles.actionButtonSecondary}
-                        onPress={() =>
-                          void openStorePriceSearch(item.webSearchQuery!, 'google')
-                        }
+                        style={styles.actionButtonPrimary}
+                        onPress={() => router.push('/tabs/stats' as any)}
                       >
-                        <Text style={styles.actionButtonSecondaryText}>
-                          Buscar en tiendas
-                        </Text>
+                        <Ionicons name="analytics-outline" size={14} color="#FFFFFF" />
+                        <Text style={styles.actionButtonPrimaryText}>Ver Análisis de Gastos</Text>
                       </TouchableOpacity>
+                    )}
+
+                    {item.webSearchQuery && (
+                      <>
+                        <TouchableOpacity
+                          style={styles.actionButtonSecondary}
+                          onPress={() =>
+                            void openStorePriceSearch(item.webSearchQuery!, 'google')
+                          }
+                        >
+                          <Text style={styles.actionButtonSecondaryText}>Google Shopping</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.actionButtonSecondary}
+                          onPress={() =>
+                            void openStorePriceSearch(item.webSearchQuery!, 'mercadolibre')
+                          }
+                        >
+                          <Text style={styles.actionButtonSecondaryText}>Mercado Libre</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.actionButtonSecondary}
+                          onPress={() =>
+                            void openStorePriceSearch(item.webSearchQuery!, 'amazon')
+                          }
+                        >
+                          <Text style={styles.actionButtonSecondaryText}>Amazon MX</Text>
+                        </TouchableOpacity>
+                      </>
                     )}
 
                     {(item.navigateToGoals || item.createdGoal) && (
@@ -530,7 +624,7 @@ export default function AIAssistantScreen() {
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Ej. ¿Puedo comprar el iPhone 18 Pro Max?"
+          placeholder="Pregunta sobre gastos, precios, inversiones o apuestas..."
           placeholderTextColor={colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
@@ -822,5 +916,70 @@ const createStyles = (colors: AppThemeColors) =>
       color: '#FFFFFF',
       fontSize: 14,
       fontWeight: '700',
+    },
+    priceListWrap: {
+      marginTop: 10,
+      gap: 8,
+    },
+    priceCard: {
+      backgroundColor: colors.background,
+      borderRadius: 14,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    priceCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      marginBottom: 4,
+    },
+    priceCardTitle: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    priceSourceBadge: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 8,
+    },
+    priceSourceText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    priceCardBottom: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    priceAmount: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.income,
+    },
+    priceRange: {
+      fontSize: 10,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
+    priceGoalChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 10,
+    },
+    priceGoalChipText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primary,
     },
   });

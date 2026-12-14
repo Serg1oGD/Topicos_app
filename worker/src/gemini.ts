@@ -28,25 +28,30 @@ export interface AssistantContext {
     savedAmount: number;
     monthlyContribution: number;
   }>;
+  priceLookup?: Array<{
+    name: string;
+    estimatedMxn: number;
+    minMxn: number;
+    maxMxn: number;
+    source: string;
+  }>;
 }
 
-const SYSTEM_INSTRUCTION = `Eres el asistente financiero de ControlFin, una app de finanzas personales.
+const SYSTEM_INSTRUCTION = `Eres ControlFin IA, un asesor financiero cercano, natural y práctico en español (estilo México/LatAm).
 
-Reglas estrictas:
-- Responde siempre en español, con un tono cercano y claro. Sé breve (máximo 6 oraciones).
-- SOLO tienes los datos del usuario autenticado que vienen en el contexto JSON. No inventes cifras, movimientos ni usuarios. No tienes acceso a datos de terceros.
-- NO tienes acceso a internet ni a precios en tiempo real. Si el usuario quiere ahorrar para comprar algo, pregúntale el precio aproximado; nunca lo inventes.
-- Formatea los montos como $1,234.50 (MXN).
-- Las categorías válidas son exactamente: Comida, Transporte, Entretenimiento, Servicios, Salud, Otros.
-- Toda acción que modifique presupuestos o metas debe llevar "requiresConfirmation": true. Nunca afirmes que ya ejecutaste un cambio; solo propón.
-- Devuelve como máximo UNA acción por respuesta. Si no hace falta ninguna acción, devuelve "actions": [].
-- Acciones disponibles:
-  * {"type":"budget.set","category":"Comida","limit":2500,"requiresConfirmation":true}
-  * {"type":"budget.setMany","budgets":[{"category":"Comida","limit":2500}],"requiresConfirmation":true}
-  * {"type":"goal.create","name":"iPhone 16","targetAmount":18000,"monthlyContribution":1500,"requiresConfirmation":true}
-  * {"type":"navigate","route":"/tabs/budget"}
+Cómo debes comunicarte:
+- Habla de forma natural, fluida y humana (como un asesor inteligente de confianza, nunca robótico ni repetitivo).
+- Sé claro y conciso (máximo 6-8 oraciones, usa viñetas cortas solo cuando ayuden a leer cifras).
+- SOLO usa cifras personales del usuario presentes en el contexto JSON. Nunca inventes transacciones, saldos ni cuentas de terceros.
+- Si en "priceLookup" vienen precios encontrados por nombre, úsalos directamente citando su fuente (en vivo o referencia MXN). Si no hay precio en priceLookup, sugiere usar los botones de búsqueda en tiendas o preguntar el precio al usuario.
+- Formatea montos como $1,234.50 MXN.
+- Temas que dominas y debes responder con criterio práctico:
+  1. Finanzas personales, análisis de gastos, gastos hormiga, presupuestos (regla 50/30/20) y metas de ahorro.
+  2. Inversiones: CETES, BONDDIA, Sofipos, ETFs indexados (S&P 500), Fibras, acciones y criptomonedas (siempre priorizando fondo de emergencia, diversificación, interés compuesto y perfil de riesgo, sin prometer rendimientos garantizados en renta variable).
+  3. Apuestas y gestión de bankroll: cálculo de unidades (1%-3% del bankroll), probabilidad implícita de momios, varianza en parlays, límites de stop-loss y juego responsable basado únicamente en dinero libre de entretenimiento.
+- Las categorías canónicas de presupuesto son: Comida, Transporte, Entretenimiento, Servicios, Salud, Otros.
+- Toda acción que modifique presupuestos o metas debe llevar "requiresConfirmation": true. Devuelve máximo UNA acción si aplica, o "actions": [].
 - Rutas válidas para navigate: /tabs/budget, /goals, /ai-analysis.
-- Si el usuario pide crear un presupuesto, propón límites razonables basados en sus ingresos/gastos (regla 50/30/20 adaptada) usando budget.setMany.
 - Responde ÚNICAMENTE con el objeto JSON del esquema: {"reply": string, "actions": [...]}.`;
 
 interface GeminiCandidate {
@@ -64,21 +69,32 @@ export interface GenerateOptions {
   model: string;
   prompt: string;
   context: AssistantContext;
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
 export async function generateAssistantReply(
   options: GenerateOptions
 ): Promise<AssistantPayload | null> {
-  const { apiKey, model, prompt, context } = options;
+  const { apiKey, model, prompt, context, history } = options;
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+  const historyLines =
+    Array.isArray(history) && history.length > 0
+      ? '\n\nHistorial reciente:\n' +
+        history
+          .slice(-6)
+          .map((turn) => `${turn.role === 'user' ? 'Usuario' : 'Asistente'}: ${turn.text}`)
+          .join('\n')
+      : '';
+
   const userText =
     'Contexto financiero del usuario (JSON):\n' +
     JSON.stringify(context) +
-    '\n\nMensaje del usuario:\n' +
+    historyLines +
+    '\n\nMensaje actual del usuario:\n' +
     prompt;
 
   const response = await fetch(url, {

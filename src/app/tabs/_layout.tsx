@@ -64,8 +64,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="stats"
         options={{
-          title: 'Estadísticas',
-          tabBarIcon: renderTabIcon('bar-chart-outline'),
+          title: 'Análisis',
+          tabBarIcon: renderTabIcon('analytics-outline'),
         }}
       />
       <Tabs.Screen

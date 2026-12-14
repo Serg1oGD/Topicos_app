@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
+import { BrandLogo } from '../../components/BrandLogo';
 import { AppThemeColors, cardShadow, heroShadow } from '../../constants/design';
 import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
@@ -82,9 +83,12 @@ export default function RegisterScreen() {
       >
         {/* Cabecera */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </TouchableOpacity>
+          <View style={styles.headerTopRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+              <Ionicons name="chevron-back" size={22} color={colors.text} />
+            </TouchableOpacity>
+            <BrandLogo variant="brand" size={44} showGlow />
+          </View>
           <View style={styles.headerTextBlock}>
             <Text style={styles.title}>Crea tu cuenta</Text>
             <Text style={styles.subtitle}>Empieza a controlar tus finanzas hoy mismo</Text>
@@ -208,6 +212,12 @@ const createStyles = (colors: AppThemeColors) =>
     header: {
       marginBottom: 22,
     },
+    headerTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
     backButton: {
       width: 40,
       height: 40,
@@ -217,7 +227,6 @@ const createStyles = (colors: AppThemeColors) =>
       borderColor: colors.border,
       justifyContent: 'center',
       alignItems: 'center',
-      marginBottom: 16,
     },
     headerTextBlock: {
       paddingHorizontal: 2,

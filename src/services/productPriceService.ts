@@ -1,5 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
+import { levenshtein } from './assistant/text';
+import {
+  parseTraitSearchConstraints,
+  ProductTier,
+  PRODUCT_TRAITS_MAP,
+  scoreTraitsMatch,
+} from './productTraits';
 import { GoalCategory, inferGoalCategory } from './savingsGoalsService';
 
 const CUSTOM_PRICES_KEY = 'custom_product_prices_v1';
@@ -12,6 +19,7 @@ export interface CatalogProductEntry {
   minMxn: number;
   maxMxn: number;
   category: GoalCategory;
+  assetType?: 'product' | 'crypto' | 'stock' | 'fx';
   alternativeHint?: string;
 }
 
@@ -22,7 +30,11 @@ export interface ProductPriceResult {
   maxMxn: number;
   category: GoalCategory;
   source: 'custom' | 'catalog' | 'live';
+  assetType?: 'product' | 'crypto' | 'stock' | 'fx';
   alternativeHint?: string;
+  specsSummary?: string;
+  tier?: ProductTier;
+  matchedTraits?: string[];
   url?: string;
 }
 
@@ -967,6 +979,138 @@ export const EXPANDED_PRODUCT_CATALOG: CatalogProductEntry[] = [
     maxMxn: 16000,
     category: 'Producto',
   },
+  {
+    keyword: 'proteina whey',
+    aliases: ['proteina', 'suplemento', 'creatina'],
+    displayName: 'Proteína Whey / Suplementos',
+    estimatedMxn: 1299,
+    minMxn: 699,
+    maxMxn: 2199,
+    category: 'Producto',
+  },
+  {
+    keyword: 'moto italika',
+    aliases: ['italika 125', 'italika ft150', 'motoneta'],
+    displayName: 'Motocicleta Italika / Urbana',
+    estimatedMxn: 28999,
+    minMxn: 19999,
+    maxMxn: 42999,
+    category: 'Vehículo',
+  },
+  // Criptomonedas, Divisas y Activos de Inversión (referencia MXN)
+  {
+    keyword: 'bitcoin',
+    aliases: ['btc', 'satoshi'],
+    displayName: 'Bitcoin (BTC)',
+    estimatedMxn: 1850000,
+    minMxn: 1700000,
+    maxMxn: 2050000,
+    category: 'Otro',
+    assetType: 'crypto',
+    alternativeHint: 'puedes invertir fracciones desde $100 MXN (satoshis)',
+  },
+  {
+    keyword: 'ethereum',
+    aliases: ['eth', 'ether'],
+    displayName: 'Ethereum (ETH)',
+    estimatedMxn: 64000,
+    minMxn: 55000,
+    maxMxn: 75000,
+    category: 'Otro',
+    assetType: 'crypto',
+  },
+  {
+    keyword: 'solana',
+    aliases: ['sol'],
+    displayName: 'Solana (SOL)',
+    estimatedMxn: 3600,
+    minMxn: 2800,
+    maxMxn: 4600,
+    category: 'Otro',
+    assetType: 'crypto',
+  },
+  {
+    keyword: 'xrp',
+    aliases: ['ripple'],
+    displayName: 'XRP (Ripple)',
+    estimatedMxn: 45,
+    minMxn: 35,
+    maxMxn: 60,
+    category: 'Otro',
+    assetType: 'crypto',
+  },
+  {
+    keyword: 'dolar',
+    aliases: ['usd', 'dolar hoy', 'tipo de cambio', 'dolares'],
+    displayName: 'Dólar Estadounidense (USD)',
+    estimatedMxn: 19.5,
+    minMxn: 18.0,
+    maxMxn: 21.0,
+    category: 'Otro',
+    assetType: 'fx',
+  },
+  {
+    keyword: 'euro',
+    aliases: ['eur'],
+    displayName: 'Euro (EUR)',
+    estimatedMxn: 21.0,
+    minMxn: 19.5,
+    maxMxn: 22.8,
+    category: 'Otro',
+    assetType: 'fx',
+  },
+  {
+    keyword: 'sp500',
+    aliases: ['s&p 500', 'voo', 'ivvpeso', 'etf sp500'],
+    displayName: 'ETF S&P 500 (VOO / IVVPESO)',
+    estimatedMxn: 10500,
+    minMxn: 110,
+    maxMxn: 11500,
+    category: 'Otro',
+    assetType: 'stock',
+    alternativeHint: 'IVVPESO cotiza cerca de $115 MXN por título en la BMV/SIC',
+  },
+  {
+    keyword: 'accion apple',
+    aliases: ['aapl', 'acciones apple', 'apple stock'],
+    displayName: 'Acción Apple (AAPL)',
+    estimatedMxn: 4500,
+    minMxn: 3900,
+    maxMxn: 5000,
+    category: 'Otro',
+    assetType: 'stock',
+  },
+  {
+    keyword: 'accion nvidia',
+    aliases: ['nvda', 'nvidia', 'acciones nvidia'],
+    displayName: 'Acción NVIDIA (NVDA)',
+    estimatedMxn: 2700,
+    minMxn: 2200,
+    maxMxn: 3400,
+    category: 'Otro',
+    assetType: 'stock',
+  },
+  {
+    keyword: 'accion tesla',
+    aliases: ['tsla', 'tesla stock', 'acciones tesla'],
+    displayName: 'Acción Tesla (TSLA)',
+    estimatedMxn: 5800,
+    minMxn: 4200,
+    maxMxn: 7500,
+    category: 'Otro',
+    assetType: 'stock',
+  },
+  {
+    keyword: 'cetes',
+    aliases: ['cetes 28', 'cetesdirecto', 'bonddia'],
+    displayName: 'CETES (Inversión mínima Cetesdirecto)',
+    estimatedMxn: 100,
+    minMxn: 100,
+    maxMxn: 10000,
+    category: 'Otro',
+    assetType: 'stock',
+    alternativeHint: 'puedes empezar desde $100 MXN sin comisiones en Cetesdirecto',
+  },
 ];
 
 function normalizeText(value: string): string {
@@ -1049,7 +1193,12 @@ function scoreEntry(queryNorm: string, queryTokens: string[], phrases: string[])
       const phraseTokens = tokenize(normPhrase);
       if (phraseTokens.length === 0) continue;
       const matches = queryTokens.filter((qt) =>
-        phraseTokens.some((pt) => pt === qt || (qt.length >= 3 && pt.startsWith(qt)))
+        phraseTokens.some(
+          (pt) =>
+            pt === qt ||
+            (qt.length >= 3 && pt.startsWith(qt)) ||
+            (qt.length >= 5 && pt.length >= 5 && levenshtein(qt, pt) <= 1)
+        )
       ).length;
       if (matches > 0) {
         const ratio = matches / Math.max(phraseTokens.length, queryTokens.length);
@@ -1067,20 +1216,26 @@ export async function searchProductPrices(
 ): Promise<ProductPriceResult[]> {
   const queryNorm = normalizeText(query);
   const queryTokens = tokenize(query);
+  const constraints = parseTraitSearchConstraints(query);
 
   const customPrices = await loadCustomProductPrices();
   if (!queryNorm) {
     return [
       ...customPrices,
-      ...EXPANDED_PRODUCT_CATALOG.slice(0, maxResults).map((item) => ({
-        displayName: item.displayName,
-        estimatedMxn: item.estimatedMxn,
-        minMxn: item.minMxn,
-        maxMxn: item.maxMxn,
-        category: item.category,
-        source: 'catalog' as const,
-        alternativeHint: item.alternativeHint,
-      })),
+      ...EXPANDED_PRODUCT_CATALOG.slice(0, maxResults).map((item) => {
+        const traitMeta = PRODUCT_TRAITS_MAP[item.keyword];
+        return {
+          displayName: item.displayName,
+          estimatedMxn: item.estimatedMxn,
+          minMxn: item.minMxn,
+          maxMxn: item.maxMxn,
+          category: item.category,
+          source: 'catalog' as const,
+          specsSummary: traitMeta?.specsSummary,
+          tier: traitMeta?.tier,
+          alternativeHint: item.alternativeHint,
+        };
+      }),
     ].slice(0, maxResults);
   }
 
@@ -1095,8 +1250,16 @@ export async function searchProductPrices(
 
   for (const entry of EXPANDED_PRODUCT_CATALOG) {
     const phrases = [entry.keyword, entry.displayName, ...(entry.aliases ?? [])];
-    const score = scoreEntry(queryNorm, queryTokens, phrases);
-    if (score >= 28) {
+    const nameScore = scoreEntry(queryNorm, queryTokens, phrases);
+    const { traitScore, matchedTraits, meta } = scoreTraitsMatch(
+      entry.keyword,
+      entry.estimatedMxn,
+      constraints
+    );
+    const totalScore = nameScore + traitScore;
+    const hasMatch = nameScore >= 26 || traitScore >= 18;
+
+    if (hasMatch && totalScore >= 22) {
       scored.push({
         item: {
           displayName: entry.displayName,
@@ -1105,9 +1268,13 @@ export async function searchProductPrices(
           maxMxn: entry.maxMxn,
           category: entry.category,
           source: 'catalog',
+          assetType: entry.assetType ?? 'product',
+          specsSummary: meta?.specsSummary,
+          tier: meta?.tier,
+          matchedTraits: matchedTraits.length > 0 ? matchedTraits : undefined,
           alternativeHint: entry.alternativeHint,
         },
-        score,
+        score: totalScore,
       });
     }
   }
@@ -1216,22 +1383,114 @@ export async function searchLiveProductPrices(
   }
 }
 
+const CRYPTO_QUERY_MAP: { id: string; label: string; aliases: string[] }[] = [
+  { id: 'bitcoin', label: 'Bitcoin (BTC)', aliases: ['bitcoin', 'btc'] },
+  { id: 'ethereum', label: 'Ethereum (ETH)', aliases: ['ethereum', 'eth', 'ether'] },
+  { id: 'solana', label: 'Solana (SOL)', aliases: ['solana', 'sol'] },
+  { id: 'ripple', label: 'XRP (Ripple)', aliases: ['xrp', 'ripple'] },
+  { id: 'dogecoin', label: 'Dogecoin (DOGE)', aliases: ['dogecoin', 'doge'] },
+  { id: 'cardano', label: 'Cardano (ADA)', aliases: ['cardano', 'ada'] },
+];
+
+async function searchLiveCryptoAndFx(query: string): Promise<ProductPriceResult[]> {
+  const norm = normalizeText(query);
+  if (!norm) return [];
+
+  const matchedCryptos = CRYPTO_QUERY_MAP.filter((c) =>
+    c.aliases.some((alias) => new RegExp(`\\b${alias}\\b`, 'i').test(norm))
+  );
+  const wantsUsd = /\b(dolar|dolares|usd|tipo de cambio)\b/i.test(norm);
+  const wantsEur = /\b(euro|euros|eur)\b/i.test(norm);
+
+  if (matchedCryptos.length === 0 && !wantsUsd && !wantsEur) return [];
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3200);
+  const results: ProductPriceResult[] = [];
+
+  try {
+    if (matchedCryptos.length > 0) {
+      const ids = matchedCryptos.map((c) => c.id).join(',');
+      const res = await fetch(
+        `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=mxn,usd`,
+        { signal: controller.signal, headers: { Accept: 'application/json' } }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as Record<string, { mxn?: number; usd?: number }>;
+        for (const c of matchedCryptos) {
+          const priceMxn = data[c.id]?.mxn;
+          if (typeof priceMxn === 'number' && Number.isFinite(priceMxn) && priceMxn > 0) {
+            const rounded = priceMxn >= 100 ? Math.round(priceMxn) : Math.round(priceMxn * 100) / 100;
+            results.push({
+              displayName: c.label,
+              estimatedMxn: rounded,
+              minMxn: Math.round(rounded * 0.96 * 100) / 100,
+              maxMxn: Math.round(rounded * 1.04 * 100) / 100,
+              category: 'Otro',
+              source: 'live',
+              assetType: 'crypto',
+              url: `https://www.coingecko.com/es/monedas/${c.id}`,
+            });
+          }
+        }
+      }
+    }
+
+    if (wantsUsd || wantsEur) {
+      const base = wantsEur && !wantsUsd ? 'EUR' : 'USD';
+      const label = base === 'EUR' ? 'Euro (EUR)' : 'Dólar Estadounidense (USD)';
+      const res = await fetch(
+        `https://api.frankfurter.app/latest?from=${base}&to=MXN`,
+        { signal: controller.signal, headers: { Accept: 'application/json' } }
+      );
+      if (res.ok) {
+        const fx = (await res.json()) as { rates?: { MXN?: number } };
+        const rate = fx?.rates?.MXN;
+        if (typeof rate === 'number' && Number.isFinite(rate) && rate > 0) {
+          const rounded = Math.round(rate * 100) / 100;
+          results.push({
+            displayName: label,
+            estimatedMxn: rounded,
+            minMxn: rounded,
+            maxMxn: rounded,
+            category: 'Otro',
+            source: 'live',
+            assetType: 'fx',
+          });
+        }
+      }
+    }
+
+    return results;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /**
- * Combina precios guardados por el usuario, resultados en vivo y catálogo ampliado.
+ * Combina precios guardados por el usuario, resultados en vivo (MLM, cripto, FX) y catálogo ampliado.
  */
 export async function searchProductPricesWithLive(
   query: string,
   maxResults = 8
 ): Promise<ProductPriceResult[]> {
-  const [localResults, liveResults] = await Promise.all([
+  const [localResults, liveAssetResults, liveProductResults] = await Promise.all([
     searchProductPrices(query, maxResults),
+    searchLiveCryptoAndFx(query),
     searchLiveProductPrices(query, Math.min(4, maxResults)),
   ]);
 
   const customResults = localResults.filter((item) => item.source === 'custom');
   const catalogResults = localResults.filter((item) => item.source === 'catalog');
 
-  const combined = [...customResults, ...liveResults, ...catalogResults];
+  const combined = [
+    ...customResults,
+    ...liveAssetResults,
+    ...liveProductResults,
+    ...catalogResults,
+  ];
   const seen = new Set<string>();
   const unique: ProductPriceResult[] = [];
 
@@ -1255,7 +1514,7 @@ export async function findBestProductPriceWithLive(
 
 export async function openStorePriceSearch(
   productName: string,
-  store: 'google' | 'mercadolibre' = 'google'
+  store: 'google' | 'mercadolibre' | 'amazon' = 'google'
 ): Promise<void> {
   const clean = productName.trim() || 'producto';
   const encoded = encodeURIComponent(
@@ -1264,7 +1523,9 @@ export async function openStorePriceSearch(
   const url =
     store === 'mercadolibre'
       ? `https://listado.mercadolibre.com.mx/${encodeURIComponent(clean.replace(/\s+/g, '-'))}`
-      : `https://www.google.com/search?tbm=shop&q=${encoded}`;
+      : store === 'amazon'
+        ? `https://www.amazon.com.mx/s?k=${encoded}`
+        : `https://www.google.com/search?tbm=shop&q=${encoded}`;
 
   await WebBrowser.openBrowserAsync(url);
 }

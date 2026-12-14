@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { BrandLogo } from '../components/BrandLogo';
 import { useAppTheme } from '../context/ThemeContext';
 import { auth } from '../services/firebaseConfig';
 
@@ -32,19 +32,34 @@ export default function SplashScreen() {
   }, []);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.primary }]}>
-      <View style={styles.decorCircleLarge} />
+    <View style={[styles.container, { backgroundColor: '#191147' }]}>
+      <View style={[styles.decorCircleLarge, { backgroundColor: colors.primary }]} />
       <View style={styles.decorCircleSmall} />
 
-      <View style={styles.logoBadge}>
-        <Ionicons name="wallet" size={44} color={colors.primary} />
+      <View style={styles.logoRing}>
+        <BrandLogo variant="brand" size={96} showGlow />
       </View>
 
-      <Text style={styles.logo}>ControlFin</Text>
-      <Text style={styles.tagline}>Tus finanzas personales bajo control</Text>
+      <View style={styles.wordmarkRow}>
+        <Text style={styles.logo}>Control</Text>
+        <Text style={[styles.logo, { color: '#34F5B5' }]}>Fin</Text>
+      </View>
+      <Text style={styles.tagline}>Finanzas, análisis inteligente e inversiones</Text>
+
+      <View style={styles.pillRow}>
+        <View style={styles.featurePill}>
+          <Text style={styles.featurePillText}>Gastos</Text>
+        </View>
+        <View style={styles.featurePill}>
+          <Text style={styles.featurePillText}>Asistente IA</Text>
+        </View>
+        <View style={styles.featurePill}>
+          <Text style={styles.featurePillText}>Inversiones</Text>
+        </View>
+      </View>
 
       <View style={styles.loaderWrapper}>
-        <ActivityIndicator size="large" color="#FFFFFF" />
+        <ActivityIndicator size="large" color="#34F5B5" />
       </View>
     </View>
   );
@@ -60,49 +75,66 @@ const styles = StyleSheet.create({
   },
   decorCircleLarge: {
     position: 'absolute',
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    top: -90,
-    right: -100,
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    opacity: 0.28,
+    top: -110,
+    right: -110,
   },
   decorCircleSmall: {
     position: 'absolute',
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    bottom: -60,
-    left: -80,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(16, 217, 148, 0.14)',
+    bottom: -80,
+    left: -90,
   },
-  logoBadge: {
-    width: 88,
-    height: 88,
-    borderRadius: 28,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
+  logoRing: {
+    padding: 8,
+    borderRadius: 34,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
     marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 20,
-    elevation: 10,
+  },
+  wordmarkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   logo: {
-    fontSize: 36,
-    fontWeight: '800',
+    fontSize: 38,
+    fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
   },
   tagline: {
     fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: 'rgba(255, 255, 255, 0.8)',
     marginTop: 6,
     fontWeight: '500',
+    textAlign: 'center',
+  },
+  pillRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 18,
+  },
+  featurePill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  featurePillText: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    fontWeight: '700',
   },
   loaderWrapper: {
-    marginTop: 40,
+    marginTop: 36,
   },
 });

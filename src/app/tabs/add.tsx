@@ -21,8 +21,17 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
 import { addTransaction } from '../../services/firestoreService';
 
-const CATEGORIES_EXPENSE = ['Comida', 'Transporte', 'Entretenimiento', 'Servicios', 'Salud', 'Otros'];
-const CATEGORIES_INCOME = ['Salario', 'Freelance', 'Inversiones', 'Regalos', 'Otros'];
+const CATEGORIES_EXPENSE = [
+  'Comida',
+  'Transporte',
+  'Entretenimiento',
+  'Servicios',
+  'Salud',
+  'Inversiones',
+  'Apuestas',
+  'Otros',
+];
+const CATEGORIES_INCOME = ['Salario', 'Freelance', 'Inversiones', 'Apuestas', 'Regalos', 'Otros'];
 
 export default function AddTransactionScreen() {
   const { colors } = useAppTheme();

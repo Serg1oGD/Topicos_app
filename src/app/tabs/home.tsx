@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { BrandLogo } from '../../components/BrandLogo';
 import { ResponsiveScreen } from '../../components/responsive-screen';
 import {
   AppThemeColors,
@@ -80,7 +81,8 @@ export default function HomeScreen() {
   }
 
   const displayName = auth.currentUser?.displayName || auth.currentUser?.email || 'Usuario';
-  const initial = displayName.trim().charAt(0).toUpperCase() || 'U';
+  const savingsRate =
+    totalIncome > 0 ? Math.max(-99, ((totalIncome - totalExpense) / totalIncome) * 100) : null;
   const goalsSummary = getGoalsSummary(goals);
   const featuredGoal = goals.find((g) => g.currentAmount < g.targetAmount) ?? goals[0] ?? null;
   const featuredPct =
@@ -97,13 +99,16 @@ export default function HomeScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.userBlock}>
-          <View style={styles.avatarBadge}>
-            <Text style={styles.avatarInitial}>{initial}</Text>
-          </View>
+          <BrandLogo variant="brand" size={44} showGlow />
           <View style={{ flex: 1 }}>
-            <Text style={styles.welcomeText}>Hola de nuevo,</Text>
+            <View style={styles.brandRow}>
+              <Text style={styles.brandTitle}>ControlFin</Text>
+              <View style={styles.brandPill}>
+                <Text style={styles.brandPillText}>PRO</Text>
+              </View>
+            </View>
             <Text style={styles.userName} numberOfLines={1}>
-              {displayName}
+              Hola, {displayName}
             </Text>
           </View>
         </View>
@@ -112,7 +117,7 @@ export default function HomeScreen() {
             style={styles.aiHeaderButton}
             onPress={() => router.push('/ai-assistant' as any)}
           >
-            <Ionicons name="sparkles" size={19} color={colors.primary} />
+            <BrandLogo variant="assistant" size={38} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.profileButton}
@@ -127,11 +132,22 @@ export default function HomeScreen() {
       <View style={styles.balanceCard}>
         <View style={styles.cardDecorOne} />
         <View style={styles.cardDecorTwo} />
+        <View style={styles.cardDecorThree} />
 
         <View style={styles.balanceHeaderRow}>
-          <Text style={styles.balanceLabel}>Balance Total</Text>
-          <View style={styles.currencyPill}>
-            <Text style={styles.currencyPillText}>MXN</Text>
+          <Text style={styles.balanceLabel}>Balance Disponible</Text>
+          <View style={styles.balancePillsRow}>
+            {savingsRate !== null && (
+              <View style={styles.savingsPill}>
+                <Ionicons name="pulse" size={11} color="#6EE7B7" />
+                <Text style={styles.savingsPillText}>
+                  Ahorro {savingsRate.toFixed(0)}%
+                </Text>
+              </View>
+            )}
+            <View style={styles.currencyPill}>
+              <Text style={styles.currencyPillText}>MXN</Text>
+            </View>
           </View>
         </View>
 
@@ -219,24 +235,45 @@ export default function HomeScreen() {
 
         <TouchableOpacity
           style={styles.quickActionItem}
-          onPress={() => router.push('/ai-assistant' as any)}
+          onPress={() => router.push('/tabs/stats' as any)}
         >
           <View style={[styles.quickActionIcon, { backgroundColor: colors.infoSoft }]}>
-            <Ionicons name="sparkles-outline" size={20} color={colors.info} />
+            <Ionicons name="analytics-outline" size={20} color={colors.info} />
           </View>
-          <Text style={styles.quickActionLabel} numberOfLines={1}>Asistente</Text>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Análisis</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.quickActionItem}
-          onPress={() => router.push('/alerts' as any)}
+          onPress={() => router.push('/ai-assistant' as any)}
         >
-          <View style={[styles.quickActionIcon, { backgroundColor: colors.warningSoft }]}>
-            <Ionicons name="notifications-outline" size={20} color={colors.warning} />
+          <View style={[styles.quickActionIcon, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
           </View>
-          <Text style={styles.quickActionLabel} numberOfLines={1}>Alertas</Text>
+          <Text style={styles.quickActionLabel} numberOfLines={1}>Asistente</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Tarjeta de Análisis de Gastos */}
+      <TouchableOpacity
+        style={styles.analysisPreviewCard}
+        activeOpacity={0.85}
+        onPress={() => router.push('/tabs/stats' as any)}
+      >
+        <BrandLogo variant="analysis" size={40} />
+        <View style={{ flex: 1 }}>
+          <View style={styles.goalsPreviewTopRow}>
+            <Text style={styles.goalsPreviewTitle}>Análisis de Gastos</Text>
+            <Text style={styles.goalsPreviewLink}>Explorar</Text>
+          </View>
+          <Text style={styles.goalsPreviewSub} numberOfLines={1}>
+            {totalExpense > 0
+              ? `Gasto acumulado: $${totalExpense.toLocaleString('es-MX', { maximumFractionDigits: 0 })} · Revisa fugas, apuestas e inversiones`
+              : 'Visualiza categorías, ritmo diario, apuestas e inversiones'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+      </TouchableOpacity>
 
       {/* Resumen rápido de Metas y Ahorros */}
       <TouchableOpacity
@@ -362,28 +399,30 @@ const createStyles = (colors: AppThemeColors) =>
       marginRight: 12,
       gap: 12,
     },
-    avatarBadge: {
-      width: 44,
-      height: 44,
-      borderRadius: 15,
-      backgroundColor: colors.primarySoft,
-      justifyContent: 'center',
+    brandRow: {
+      flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.primaryLight,
+      gap: 6,
     },
-    avatarInitial: {
-      fontSize: 18,
+    brandTitle: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: colors.primary,
+      letterSpacing: 0.2,
+    },
+    brandPill: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 6,
+    },
+    brandPillText: {
+      fontSize: 9,
       fontWeight: '800',
       color: colors.primary,
     },
-    welcomeText: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      fontWeight: '500',
-    },
     userName: {
-      fontSize: 18,
+      fontSize: 17,
       fontWeight: '800',
       color: colors.text,
       letterSpacing: -0.2,
@@ -397,7 +436,6 @@ const createStyles = (colors: AppThemeColors) =>
       width: 40,
       height: 40,
       borderRadius: 14,
-      backgroundColor: colors.primarySoft,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -437,6 +475,15 @@ const createStyles = (colors: AppThemeColors) =>
       bottom: -45,
       left: -30,
     },
+    cardDecorThree: {
+      position: 'absolute',
+      width: 90,
+      height: 90,
+      borderRadius: 45,
+      backgroundColor: 'rgba(16, 217, 148, 0.16)',
+      top: 26,
+      right: 60,
+    },
     balanceHeaderRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -447,6 +494,25 @@ const createStyles = (colors: AppThemeColors) =>
       fontSize: 13,
       fontWeight: '600',
       color: 'rgba(255, 255, 255, 0.82)',
+    },
+    balancePillsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    savingsPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: 'rgba(16, 185, 129, 0.24)',
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    savingsPillText: {
+      color: '#A7F3D0',
+      fontSize: 11,
+      fontWeight: '700',
     },
     currencyPill: {
       backgroundColor: 'rgba(255, 255, 255, 0.16)',
@@ -568,6 +634,20 @@ const createStyles = (colors: AppThemeColors) =>
       borderWidth: 1,
       borderColor: colors.border,
       gap: 10,
+      ...cardShadow,
+    },
+    analysisPreviewCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12,
       ...cardShadow,
     },
     goalsPreviewLeft: {

@@ -12,6 +12,7 @@ export interface Env {
 interface AssistantRequestBody {
   prompt?: unknown;
   context?: unknown;
+  history?: unknown;
 }
 
 const MAX_PROMPT_LENGTH = 1000;
@@ -97,11 +98,24 @@ export default {
       return jsonResponse({ error: 'invalid_context' }, 400, env);
     }
 
+    const history = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (h): h is { role: 'user' | 'assistant'; text: string } =>
+              Boolean(h) &&
+              typeof h === 'object' &&
+              ((h as any).role === 'user' || (h as any).role === 'assistant') &&
+              typeof (h as any).text === 'string'
+          )
+          .slice(-6)
+      : undefined;
+
     const payload = await generateAssistantReply({
       apiKey: env.GEMINI_API_KEY,
       model: env.GEMINI_MODEL || 'gemini-2.5-flash',
       prompt,
       context,
+      history,
     });
 
     if (!payload) {
