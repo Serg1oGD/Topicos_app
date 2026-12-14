@@ -1,0 +1,16 @@
+# Worker del asistente de ControlFin (Gemini detrás de Cloudflare Workers).
+#
+# La API key NO se declara aquí: se configura como secreto:
+#   npx wrangler secret put GEMINI_API_KEY
+#
+# El ID de proyecto de Firebase no es secreto y se usa para validar el token.
+
+name = "controlfin-assistant"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "controlfin-14dfb"
+GEMINI_MODEL = "gemini-2.5-flash"
+# Cambia "*" por el origen de tu app web en producción (Expo web).
+ALLOWED_ORIGIN = "*"

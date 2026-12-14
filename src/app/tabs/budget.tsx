@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -16,11 +16,12 @@ import {
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
 import {
-  AppColors,
+  AppThemeColors,
   cardShadow,
   getCategoryMeta,
   heroShadow,
 } from '../../constants/design';
+import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
 import {
   BUDGET_CATEGORIES,
@@ -32,6 +33,9 @@ import {
 const CATEGORIES = BUDGET_CATEGORIES;
 
 export default function BudgetScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [budgets, setBudgets] = useState<{ [category: string]: number }>({});
   const [spent, setSpent] = useState<{ [category: string]: number }>({});
   const [loading, setLoading] = useState(true);
@@ -40,13 +44,7 @@ export default function BudgetScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string>(CATEGORIES[0]);
   const [limitInput, setLimitInput] = useState('');
 
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-    }, [])
-  );
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const currentUser = auth.currentUser;
     if (!currentUser) {
       setLoading(false);
@@ -73,7 +71,13 @@ export default function BudgetScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadData();
+    }, [loadData])
+  );
 
   const openModal = (category: string) => {
     setSelectedCategory(category);
@@ -111,7 +115,7 @@ export default function BudgetScreen() {
 
   return (
     <ResponsiveScreen
-      backgroundColor={AppColors.background}
+      backgroundColor={colors.background}
       edges={['top', 'left', 'right']}
       contentStyle={styles.container}
     >
@@ -122,7 +126,7 @@ export default function BudgetScreen() {
             style={styles.aiButton}
             onPress={() => router.push('/ai-assistant' as any)}
           >
-            <Ionicons name="sparkles" size={15} color={AppColors.primary} />
+            <Ionicons name="sparkles" size={15} color={colors.primary} />
             <Text style={styles.aiButtonText}>Asistente IA</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.addButton} onPress={() => openModal(CATEGORIES[0])}>
@@ -133,7 +137,7 @@ export default function BudgetScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={AppColors.primary} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
           {totalBudgeted > 0 && (
@@ -164,15 +168,15 @@ export default function BudgetScreen() {
             const meta = getCategoryMeta(cat, 'expense');
 
             const statusColor = isExceeded
-              ? AppColors.expense
+              ? colors.expense
               : isNear
-                ? AppColors.warning
-                : AppColors.primary;
+                ? colors.warning
+                : colors.primary;
             const statusBg = isExceeded
-              ? AppColors.expenseSoft
+              ? colors.expenseSoft
               : isNear
-                ? AppColors.warningSoft
-                : AppColors.primarySoft;
+                ? colors.warningSoft
+                : colors.primarySoft;
 
             return (
               <TouchableOpacity
@@ -263,7 +267,7 @@ export default function BudgetScreen() {
             <TextInput
               style={styles.input}
               placeholder="Ej. 2000"
-              placeholderTextColor={AppColors.textMuted}
+              placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
               value={limitInput}
               onChangeText={setLimitInput}
@@ -271,13 +275,13 @@ export default function BudgetScreen() {
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: AppColors.surfaceAlt }]}
+                style={[styles.modalButton, { backgroundColor: colors.surfaceAlt }]}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={{ color: AppColors.textSecondary, fontWeight: '700' }}>Cancelar</Text>
+                <Text style={{ color: colors.textSecondary, fontWeight: '700' }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: AppColors.primary }]}
+                style={[styles.modalButton, { backgroundColor: colors.primary }]}
                 onPress={handleSaveBudget}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Guardar</Text>
@@ -290,141 +294,144 @@ export default function BudgetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 14 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  title: { fontSize: 24, fontWeight: '800', color: AppColors.text, letterSpacing: -0.3 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  aiButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.primarySoft,
-    paddingVertical: 8,
-    paddingHorizontal: 11,
-    borderRadius: 14,
-    gap: 5,
-  },
-  aiButtonText: { color: AppColors.primary, fontWeight: '700', fontSize: 12 },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.primary,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    gap: 4,
-  },
-  addButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  overviewCard: {
-    backgroundColor: AppColors.primary,
-    borderRadius: 22,
-    padding: 20,
-    marginBottom: 16,
-    ...heroShadow,
-  },
-  overviewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  overviewLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
-  overviewPct: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  overviewValues: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginBottom: 12 },
-  overviewTarget: { color: 'rgba(255,255,255,0.72)', fontSize: 14, fontWeight: '600' },
-  overviewBarBg: {
-    height: 8,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  overviewBarFill: {
-    height: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 4,
-  },
-  card: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  catIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  categoryTitle: { fontSize: 15, fontWeight: '700', color: AppColors.text },
-  limitsText: { fontSize: 12, color: AppColors.textSecondary, fontWeight: '500', marginTop: 2 },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  statusBadgeText: { fontSize: 12, fontWeight: '700' },
-  defineHint: { fontSize: 12, fontWeight: '700', color: AppColors.primary },
-  progressBackground: {
-    height: 8,
-    backgroundColor: AppColors.surfaceAlt,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressBar: { height: '100%', borderRadius: 4 },
-  exceededWarning: {
-    color: AppColors.expense,
-    fontSize: 12,
-    marginTop: 8,
-    fontWeight: '600',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 24, 39, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 24,
-    padding: 22,
-    width: '100%',
-    maxWidth: 460,
-  },
-  modalTitle: { fontSize: 19, fontWeight: '800', marginBottom: 16, color: AppColors.text },
-  label: { fontSize: 13, fontWeight: '600', color: AppColors.textSecondary, marginBottom: 8 },
-  chip: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: AppColors.surfaceAlt,
-    marginRight: 8,
-  },
-  activeChip: { backgroundColor: AppColors.primary },
-  chipText: { fontSize: 13, color: AppColors.textSecondary, fontWeight: '600' },
-  activeChipText: { color: '#FFFFFF', fontWeight: '700' },
-  input: {
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 16,
-    color: AppColors.text,
-    marginBottom: 20,
-    backgroundColor: AppColors.background,
-  },
-  modalButtons: { flexDirection: 'row', gap: 12 },
-  modalButton: { flex: 1, paddingVertical: 13, borderRadius: 14, alignItems: 'center' },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    container: { paddingHorizontal: 20, paddingTop: 14 },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    title: { fontSize: 24, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    aiButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.primarySoft,
+      paddingVertical: 8,
+      paddingHorizontal: 11,
+      borderRadius: 14,
+      gap: 5,
+    },
+    aiButtonText: { color: colors.primary, fontWeight: '700', fontSize: 12 },
+    addButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.primary,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      gap: 4,
+    },
+    addButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+    overviewCard: {
+      backgroundColor: colors.primary,
+      borderRadius: 22,
+      padding: 20,
+      marginBottom: 16,
+      ...heroShadow,
+    },
+    overviewHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 6,
+    },
+    overviewLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
+    overviewPct: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    overviewValues: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginBottom: 12 },
+    overviewTarget: { color: 'rgba(255,255,255,0.72)', fontSize: 14, fontWeight: '600' },
+    overviewBarBg: {
+      height: 8,
+      backgroundColor: 'rgba(255,255,255,0.22)',
+      borderRadius: 4,
+      overflow: 'hidden',
+    },
+    overviewBarFill: {
+      height: '100%',
+      backgroundColor: '#FFFFFF',
+      borderRadius: 4,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 16,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 10,
+    },
+    cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    catIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    categoryTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+    limitsText: { fontSize: 12, color: colors.textSecondary, fontWeight: '500', marginTop: 2 },
+    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+    statusBadgeText: { fontSize: 12, fontWeight: '700' },
+    defineHint: { fontSize: 12, fontWeight: '700', color: colors.primary },
+    progressBackground: {
+      height: 8,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 4,
+      overflow: 'hidden',
+    },
+    progressBar: { height: '100%', borderRadius: 4 },
+    exceededWarning: {
+      color: colors.expense,
+      fontSize: 12,
+      marginTop: 8,
+      fontWeight: '600',
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(17, 24, 39, 0.5)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    modalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 22,
+      width: '100%',
+      maxWidth: 460,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalTitle: { fontSize: 19, fontWeight: '800', marginBottom: 16, color: colors.text },
+    label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 8 },
+    chip: {
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      marginRight: 8,
+    },
+    activeChip: { backgroundColor: colors.primary },
+    chipText: { fontSize: 13, color: colors.textSecondary, fontWeight: '600' },
+    activeChipText: { color: '#FFFFFF', fontWeight: '700' },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 14,
+      fontSize: 16,
+      color: colors.text,
+      marginBottom: 20,
+      backgroundColor: colors.background,
+    },
+    modalButtons: { flexDirection: 'row', gap: 12 },
+    modalButton: { flex: 1, paddingVertical: 13, borderRadius: 14, alignItems: 'center' },
+  });

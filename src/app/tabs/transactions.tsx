@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
 import {
-  AppColors,
+  AppThemeColors,
   cardShadow,
   formatDisplayDate,
   getCategoryMeta,
 } from '../../constants/design';
+import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
 import {
   deleteTransaction,
@@ -25,6 +26,9 @@ import {
 } from '../../services/firestoreService';
 
 export default function TransactionsScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
   const [loading, setLoading] = useState(true);
@@ -80,7 +84,7 @@ export default function TransactionsScreen() {
 
   return (
     <ResponsiveScreen
-      backgroundColor={AppColors.background}
+      backgroundColor={colors.background}
       edges={['top', 'left', 'right']}
       contentStyle={styles.container}
     >
@@ -120,7 +124,7 @@ export default function TransactionsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={AppColors.primary} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={filteredTransactions}
@@ -130,7 +134,7 @@ export default function TransactionsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconCircle}>
-                <Ionicons name="receipt-outline" size={32} color={AppColors.primary} />
+                <Ionicons name="receipt-outline" size={32} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>Sin movimientos aún</Text>
               <Text style={styles.emptyText}>
@@ -160,7 +164,7 @@ export default function TransactionsScreen() {
                   <Text
                     style={[
                       styles.amount,
-                      { color: isIncome ? AppColors.income : AppColors.text },
+                      { color: isIncome ? colors.income : colors.text },
                     ]}
                   >
                     {isIncome ? '+' : '-'}${item.amount.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -169,7 +173,7 @@ export default function TransactionsScreen() {
                     onPress={() => item.id && handleDelete(item.id, item.title)}
                     style={styles.deleteButton}
                   >
-                    <Ionicons name="trash-outline" size={15} color={AppColors.expense} />
+                    <Ionicons name="trash-outline" size={15} color={colors.expense} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -181,94 +185,95 @@ export default function TransactionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 14 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  title: { fontSize: 24, fontWeight: '800', color: AppColors.text, letterSpacing: -0.3 },
-  subtitle: { fontSize: 12, color: AppColors.textSecondary, fontWeight: '500', marginTop: 2 },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.primary,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    gap: 4,
-  },
-  addButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  filterTrack: {
-    flexDirection: 'row',
-    backgroundColor: AppColors.surfaceAlt,
-    borderRadius: 16,
-    padding: 4,
-    marginBottom: 16,
-  },
-  filterChip: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  activeChip: {
-    backgroundColor: AppColors.surface,
-    ...cardShadow,
-  },
-  filterText: { fontSize: 13, fontWeight: '600', color: AppColors.textSecondary },
-  activeFilterText: { color: AppColors.primary, fontWeight: '700' },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.surface,
-    padding: 14,
-    borderRadius: 18,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  details: { flex: 1, marginRight: 8 },
-  itemTitle: { fontSize: 15, fontWeight: '700', color: AppColors.text, marginBottom: 2 },
-  itemCategory: { fontSize: 12, color: AppColors.textSecondary, fontWeight: '500' },
-  rightSection: { alignItems: 'flex-end', gap: 6 },
-  amount: { fontSize: 15, fontWeight: '800' },
-  deleteButton: {
-    backgroundColor: AppColors.expenseSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  emptyContainer: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 20,
-    paddingVertical: 36,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  emptyIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: AppColors.text, marginBottom: 4 },
-  emptyText: { color: AppColors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 18 },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    container: { paddingHorizontal: 20, paddingTop: 14 },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    title: { fontSize: 24, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+    subtitle: { fontSize: 12, color: colors.textSecondary, fontWeight: '500', marginTop: 2 },
+    addButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.primary,
+      paddingVertical: 9,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      gap: 4,
+    },
+    addButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+    filterTrack: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 16,
+      padding: 4,
+      marginBottom: 16,
+    },
+    filterChip: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 12,
+      alignItems: 'center',
+    },
+    activeChip: {
+      backgroundColor: colors.surface,
+      ...cardShadow,
+    },
+    filterText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    activeFilterText: { color: colors.primary, fontWeight: '700' },
+    itemRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      padding: 14,
+      borderRadius: 18,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    iconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    details: { flex: 1, marginRight: 8 },
+    itemTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 2 },
+    itemCategory: { fontSize: 12, color: colors.textSecondary, fontWeight: '500' },
+    rightSection: { alignItems: 'flex-end', gap: 6 },
+    amount: { fontSize: 15, fontWeight: '800' },
+    deleteButton: {
+      backgroundColor: colors.expenseSoft,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    emptyContainer: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      paddingVertical: 36,
+      paddingHorizontal: 24,
+      alignItems: 'center',
+      marginTop: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyIconCircle: {
+      width: 60,
+      height: 60,
+      borderRadius: 20,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 4 },
+    emptyText: { color: colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  });

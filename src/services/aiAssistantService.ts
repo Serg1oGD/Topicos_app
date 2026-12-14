@@ -9,8 +9,9 @@ import {
   Transaction,
 } from './firestoreService';
 import {
-  findBestProductPrice,
+  findBestProductPriceWithLive,
   saveCustomProductPrice,
+  searchProductPricesWithLive,
 } from './productPriceService';
 import {
   addGoal,
@@ -331,10 +332,15 @@ function isCasualBuyQuery(normalized: string): boolean {
     'me conviene comprar',
     'cuanto cuesta',
     'cuanto vale',
+    'cuanto sale',
     'busca el precio',
+    'busca precios',
+    'buscame el precio',
+    'buscame precios',
     'buscar precio',
     'precio de',
     'precio del',
+    'precios de',
     'precio',
     'producto',
   ];
@@ -342,7 +348,12 @@ function isCasualBuyQuery(normalized: string): boolean {
 }
 
 function isGoalsStatusQuery(normalized: string): boolean {
-  if (normalized.includes('crea') || normalized.includes('agrega') || normalized.includes('nueva meta')) {
+  if (
+    normalized.includes('crea') ||
+    normalized.includes('genera') ||
+    normalized.includes('agrega') ||
+    normalized.includes('nueva meta')
+  ) {
     return false;
   }
   return (
@@ -366,6 +377,8 @@ function isGoalCreationRequest(
   const hasCreateVerb = [
     'crea',
     'crear',
+    'genera',
+    'generar',
     'agrega',
     'agregar',
     'guarda',
@@ -477,10 +490,12 @@ function buildPurchaseResponse(params: {
   productName: string;
   priceMxn: number;
   priceRange?: { min: number; max: number };
+  priceSource?: 'custom' | 'catalog' | 'live';
   category: GoalCategory;
   isEstimatedPrice: boolean;
   originalUsd?: number;
   alternativeHint?: string;
+  extraOptions?: { displayName: string; estimatedMxn: number }[];
   matchingGoal: SavingsGoal | null;
   ctx: UserFinancialContext;
 }): AssistantResponse {
@@ -488,10 +503,12 @@ function buildPurchaseResponse(params: {
     productName,
     priceMxn,
     priceRange,
+    priceSource,
     category,
     isEstimatedPrice,
     originalUsd,
     alternativeHint,
+    extraOptions,
     matchingGoal,
     ctx,
   } = params;
@@ -502,14 +519,21 @@ function buildPurchaseResponse(params: {
   const shortfall = Math.max(0, priceMxn - usableForProduct);
 
   const rangeNote =
-    priceRange && isEstimatedPrice
+    priceRange && isEstimatedPrice && priceRange.max > priceRange.min
       ? ` (rango habitual: ${formatMoney(priceRange.min)} – ${formatMoney(priceRange.max)})`
       : '';
+
+  const sourceTag =
+    priceSource === 'live'
+      ? 'Mercado Libre en vivo'
+      : priceSource === 'custom'
+        ? 'precio guardado'
+        : 'precio de referencia MXN';
 
   const priceNote = originalUsd
     ? ` (equiv. a ${formatMoney(originalUsd, 'USD')})`
     : isEstimatedPrice
-      ? ` (precio de referencia MXN${rangeNote})`
+      ? ` (${sourceTag}${rangeNote})`
       : '';
 
   const lines: string[] = [];
@@ -678,12 +702,22 @@ function buildPurchaseResponse(params: {
 
   if (isEstimatedPrice) {
     lines.push('');
+    if (extraOptions && extraOptions.length > 0) {
+      lines.push('🔎 Otras opciones encontradas:');
+      for (const opt of extraOptions) {
+        lines.push(`• ${opt.displayName}: ${formatMoney(opt.estimatedMxn)}`);
+      }
+    }
     lines.push(
       '💬 Si ya viste un precio distinto en tienda, escríbeme por ejemplo: *"Cuesta 31000"* y recalculo al instante.'
     );
   }
 
   const quickReplies: AssistantQuickAction[] = [
+    ...(extraOptions ?? []).slice(0, 2).map((opt) => ({
+      label: `Meta: ${opt.displayName.slice(0, 24)}`,
+      prompt: `Crea una meta para ${opt.displayName} de ${opt.estimatedMxn}`,
+    })),
     { label: 'Optimiza mi presupuesto', prompt: 'Optimiza mi presupuesto' },
     { label: '¿Cómo ahorrar más?', prompt: '¿Cómo puedo ahorrar más?' },
   ];
@@ -982,7 +1016,7 @@ export async function askFinancialAssistant(
 
   // 2. Creación de meta de ahorro desde el chat
   if (isGoalCreationRequest(normalized, conversationState)) {
-    const catalogHit = await findBestProductPrice(prompt);
+    const catalogHit = await findBestProductPriceWithLive(prompt);
     const explicitPrice = extractExplicitPriceMxn(prompt);
     const extractedName = catalogHit?.displayName || extractFreeformProductName(prompt);
 
@@ -1084,7 +1118,8 @@ export async function askFinancialAssistant(
 
   // 4. Seguimiento de precio cuando el asistente pidió el costo de un producto desconocido
   const explicitPrice = extractExplicitPriceMxn(prompt);
-  const catalogHit = await findBestProductPrice(prompt);
+  const priceHits = await searchProductPricesWithLive(prompt, 4);
+  const catalogHit = priceHits[0] ?? null;
 
   if (
     conversationState?.pendingProductName &&
@@ -1164,10 +1199,15 @@ export async function askFinancialAssistant(
         priceRange: catalogHit
           ? { min: catalogHit.minMxn, max: catalogHit.maxMxn }
           : undefined,
+        priceSource: catalogHit?.source,
         category,
         isEstimatedPrice,
         originalUsd: explicitPrice?.originalUsd,
         alternativeHint: catalogHit?.alternativeHint,
+        extraOptions: priceHits.slice(1, 3).map((item) => ({
+          displayName: item.displayName,
+          estimatedMxn: item.estimatedMxn,
+        })),
         matchingGoal,
         ctx,
       });

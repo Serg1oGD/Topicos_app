@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,12 +11,13 @@ import {
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
 import {
-  AppColors,
+  AppThemeColors,
   cardShadow,
   formatDisplayDate,
   getCategoryMeta,
   heroShadow,
 } from '../../constants/design';
+import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
 import {
   getUserFinancialSummary,
@@ -29,6 +30,9 @@ import {
 } from '../../services/savingsGoalsService';
 
 export default function HomeScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [balance, setBalance] = useState(0);
   const [totalIncome, setTotalIncome] = useState(0);
   const [totalExpense, setTotalExpense] = useState(0);
@@ -36,13 +40,7 @@ export default function HomeScreen() {
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadFinancialData();
-    }, [])
-  );
-
-  const loadFinancialData = async () => {
+  const loadFinancialData = useCallback(async () => {
     const currentUser = auth.currentUser;
     if (!currentUser) {
       setLoading(false);
@@ -65,12 +63,18 @@ export default function HomeScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFinancialData();
+    }, [loadFinancialData])
+  );
 
   if (loading) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color={AppColors.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -86,7 +90,7 @@ export default function HomeScreen() {
 
   return (
     <ResponsiveScreen
-      backgroundColor={AppColors.background}
+      backgroundColor={colors.background}
       edges={['top', 'left', 'right']}
       contentStyle={styles.container}
     >
@@ -108,13 +112,13 @@ export default function HomeScreen() {
             style={styles.aiHeaderButton}
             onPress={() => router.push('/ai-assistant' as any)}
           >
-            <Ionicons name="sparkles" size={19} color={AppColors.primary} />
+            <Ionicons name="sparkles" size={19} color={colors.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.profileButton}
             onPress={() => router.push('/settings' as any)}
           >
-            <Ionicons name="settings-outline" size={20} color={AppColors.text} />
+            <Ionicons name="settings-outline" size={20} color={colors.text} />
           </TouchableOpacity>
         </View>
       </View>
@@ -187,8 +191,8 @@ export default function HomeScreen() {
           style={styles.quickActionItem}
           onPress={() => router.push('/tabs/add' as any)}
         >
-          <View style={[styles.quickActionIcon, { backgroundColor: AppColors.primarySoft }]}>
-            <Ionicons name="add" size={22} color={AppColors.primary} />
+          <View style={[styles.quickActionIcon, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons name="add" size={22} color={colors.primary} />
           </View>
           <Text style={styles.quickActionLabel} numberOfLines={1}>Nuevo</Text>
         </TouchableOpacity>
@@ -197,7 +201,7 @@ export default function HomeScreen() {
           style={styles.quickActionItem}
           onPress={() => router.push('/goals' as any)}
         >
-          <View style={[styles.quickActionIcon, { backgroundColor: '#FDF2F8' }]}>
+          <View style={[styles.quickActionIcon, { backgroundColor: colors.primarySoft }]}>
             <Ionicons name="flag-outline" size={20} color="#EC4899" />
           </View>
           <Text style={styles.quickActionLabel} numberOfLines={1}>Metas</Text>
@@ -207,8 +211,8 @@ export default function HomeScreen() {
           style={styles.quickActionItem}
           onPress={() => router.push('/tabs/budget' as any)}
         >
-          <View style={[styles.quickActionIcon, { backgroundColor: AppColors.incomeSoft }]}>
-            <Ionicons name="pie-chart-outline" size={20} color={AppColors.income} />
+          <View style={[styles.quickActionIcon, { backgroundColor: colors.incomeSoft }]}>
+            <Ionicons name="pie-chart-outline" size={20} color={colors.income} />
           </View>
           <Text style={styles.quickActionLabel} numberOfLines={1}>Presupuesto</Text>
         </TouchableOpacity>
@@ -217,8 +221,8 @@ export default function HomeScreen() {
           style={styles.quickActionItem}
           onPress={() => router.push('/ai-assistant' as any)}
         >
-          <View style={[styles.quickActionIcon, { backgroundColor: AppColors.infoSoft }]}>
-            <Ionicons name="sparkles-outline" size={20} color={AppColors.info} />
+          <View style={[styles.quickActionIcon, { backgroundColor: colors.infoSoft }]}>
+            <Ionicons name="sparkles-outline" size={20} color={colors.info} />
           </View>
           <Text style={styles.quickActionLabel} numberOfLines={1}>Asistente</Text>
         </TouchableOpacity>
@@ -227,8 +231,8 @@ export default function HomeScreen() {
           style={styles.quickActionItem}
           onPress={() => router.push('/alerts' as any)}
         >
-          <View style={[styles.quickActionIcon, { backgroundColor: AppColors.warningSoft }]}>
-            <Ionicons name="notifications-outline" size={20} color={AppColors.warning} />
+          <View style={[styles.quickActionIcon, { backgroundColor: colors.warningSoft }]}>
+            <Ionicons name="notifications-outline" size={20} color={colors.warning} />
           </View>
           <Text style={styles.quickActionLabel} numberOfLines={1}>Alertas</Text>
         </TouchableOpacity>
@@ -242,7 +246,7 @@ export default function HomeScreen() {
       >
         <View style={styles.goalsPreviewLeft}>
           <View style={styles.goalsIconCircle}>
-            <Ionicons name="flag" size={18} color={AppColors.primary} />
+            <Ionicons name="flag" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <View style={styles.goalsPreviewTopRow}>
@@ -271,14 +275,14 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={AppColors.textMuted} />
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
       </TouchableOpacity>
 
       {/* Sección de Movimientos Recientes */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Movimientos Recientes</Text>
         <TouchableOpacity style={styles.reloadButton} onPress={loadFinancialData}>
-          <Ionicons name="reload-outline" size={16} color={AppColors.primary} />
+          <Ionicons name="reload-outline" size={16} color={colors.primary} />
           <Text style={styles.reloadText}>Actualizar</Text>
         </TouchableOpacity>
       </View>
@@ -291,7 +295,7 @@ export default function HomeScreen() {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons name="wallet-outline" size={34} color={AppColors.primary} />
+              <Ionicons name="wallet-outline" size={34} color={colors.primary} />
             </View>
             <Text style={styles.emptyText}>No hay transacciones registradas aún</Text>
             <Text style={styles.emptySubtext}>
@@ -320,7 +324,7 @@ export default function HomeScreen() {
               <Text
                 style={[
                   styles.transactionAmount,
-                  { color: isIncome ? AppColors.income : AppColors.text },
+                  { color: isIncome ? colors.income : colors.text },
                 ]}
               >
                 {isIncome ? '+' : '-'}${item.amount.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -333,384 +337,385 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-  },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: AppColors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  userBlock: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 12,
-    gap: 12,
-  },
-  avatarBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2DCFF',
-  },
-  avatarInitial: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: AppColors.primary,
-  },
-  welcomeText: {
-    fontSize: 12,
-    color: AppColors.textSecondary,
-    fontWeight: '500',
-  },
-  userName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: AppColors.text,
-    letterSpacing: -0.2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  aiHeaderButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: AppColors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  balanceCard: {
-    backgroundColor: AppColors.primary,
-    borderRadius: 24,
-    padding: 22,
-    marginBottom: 18,
-    overflow: 'hidden',
-    ...heroShadow,
-  },
-  cardDecorOne: {
-    position: 'absolute',
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    top: -60,
-    right: -40,
-  },
-  cardDecorTwo: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    bottom: -45,
-    left: -30,
-  },
-  balanceHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  balanceLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.82)',
-  },
-  currencyPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  currencyPillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  balanceAmount: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginBottom: 10,
-    letterSpacing: -0.6,
-  },
-  reservedGoalsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    marginBottom: 14,
-  },
-  reservedGoalsText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.9)',
-  },
-  rowStats: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  statIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    marginHorizontal: 6,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.78)',
-    fontWeight: '500',
-  },
-  statIncomeValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#6EE7B7',
-  },
-  statExpenseValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FECACA',
-  },
-  quickActionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: AppColors.surface,
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  quickActionItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  quickActionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickActionLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: AppColors.text,
-  },
-  goalsPreviewCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: AppColors.surface,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    gap: 10,
-    ...cardShadow,
-  },
-  goalsPreviewLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  goalsIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  goalsPreviewTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  goalsPreviewTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: AppColors.text,
-  },
-  goalsPreviewLink: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: AppColors.primary,
-  },
-  goalsMiniTrack: {
-    height: 6,
-    backgroundColor: AppColors.surfaceAlt,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginBottom: 4,
-  },
-  goalsMiniFill: {
-    height: '100%',
-    backgroundColor: AppColors.primary,
-    borderRadius: 3,
-  },
-  goalsPreviewSub: {
-    fontSize: 12,
-    color: AppColors.textSecondary,
-    fontWeight: '500',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  reloadButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: AppColors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  reloadText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AppColors.primary,
-  },
-  listContainer: {
-    paddingBottom: 24,
-  },
-  transactionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.surface,
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  transactionIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  transactionDetails: {
-    flex: 1,
-    marginRight: 8,
-  },
-  transactionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: AppColors.text,
-    marginBottom: 2,
-  },
-  transactionCategory: {
-    fontSize: 12,
-    color: AppColors.textSecondary,
-    fontWeight: '500',
-  },
-  transactionAmount: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  emptyContainer: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 20,
-    paddingVertical: 32,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    marginTop: 4,
-  },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    backgroundColor: AppColors.primarySoft,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  emptyText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: AppColors.text,
-    textAlign: 'center',
-  },
-  emptySubtext: {
-    fontSize: 13,
-    color: AppColors.textSecondary,
-    marginTop: 4,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    container: {
+      paddingHorizontal: 20,
+      paddingTop: 14,
+    },
+    loaderContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 18,
+    },
+    userBlock: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginRight: 12,
+      gap: 12,
+    },
+    avatarBadge: {
+      width: 44,
+      height: 44,
+      borderRadius: 15,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.primaryLight,
+    },
+    avatarInitial: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.primary,
+    },
+    welcomeText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+    userName: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+      letterSpacing: -0.2,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    aiHeaderButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    profileButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    balanceCard: {
+      backgroundColor: colors.primary,
+      borderRadius: 24,
+      padding: 22,
+      marginBottom: 18,
+      overflow: 'hidden',
+      ...heroShadow,
+    },
+    cardDecorOne: {
+      position: 'absolute',
+      width: 170,
+      height: 170,
+      borderRadius: 85,
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      top: -60,
+      right: -40,
+    },
+    cardDecorTwo: {
+      position: 'absolute',
+      width: 120,
+      height: 120,
+      borderRadius: 60,
+      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      bottom: -45,
+      left: -30,
+    },
+    balanceHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 6,
+    },
+    balanceLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: 'rgba(255, 255, 255, 0.82)',
+    },
+    currencyPill: {
+      backgroundColor: 'rgba(255, 255, 255, 0.16)',
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    currencyPillText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+    },
+    balanceAmount: {
+      fontSize: 34,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      marginBottom: 10,
+      letterSpacing: -0.6,
+    },
+    reservedGoalsPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 6,
+      backgroundColor: 'rgba(255, 255, 255, 0.14)',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 10,
+      marginBottom: 14,
+    },
+    reservedGoalsText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: 'rgba(255, 255, 255, 0.9)',
+    },
+    rowStats: {
+      flexDirection: 'row',
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      borderRadius: 16,
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    statItem: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+    },
+    statIconBox: {
+      width: 32,
+      height: 32,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    statDivider: {
+      width: 1,
+      height: 30,
+      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+      marginHorizontal: 6,
+    },
+    statLabel: {
+      fontSize: 11,
+      color: 'rgba(255, 255, 255, 0.78)',
+      fontWeight: '500',
+    },
+    statIncomeValue: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#6EE7B7',
+    },
+    statExpenseValue: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#FECACA',
+    },
+    quickActionsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      paddingVertical: 14,
+      paddingHorizontal: 12,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    quickActionItem: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 6,
+    },
+    quickActionIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    quickActionLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.text,
+    },
+    goalsPreviewCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginBottom: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+      ...cardShadow,
+    },
+    goalsPreviewLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    goalsIconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    goalsPreviewTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 4,
+    },
+    goalsPreviewTitle: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    goalsPreviewLink: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    goalsMiniTrack: {
+      height: 6,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 3,
+      overflow: 'hidden',
+      marginBottom: 4,
+    },
+    goalsMiniFill: {
+      height: '100%',
+      backgroundColor: colors.primary,
+      borderRadius: 3,
+    },
+    goalsPreviewSub: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    reloadButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 12,
+    },
+    reloadText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.primary,
+    },
+    listContainer: {
+      paddingBottom: 24,
+    },
+    transactionItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    transactionIconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    transactionDetails: {
+      flex: 1,
+      marginRight: 8,
+    },
+    transactionTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 2,
+    },
+    transactionCategory: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+    transactionAmount: {
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    emptyContainer: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      paddingVertical: 32,
+      paddingHorizontal: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginTop: 4,
+    },
+    emptyIconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: 22,
+      backgroundColor: colors.primarySoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    emptyText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.text,
+      textAlign: 'center',
+    },
+    emptySubtext: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 4,
+      textAlign: 'center',
+      lineHeight: 18,
+    },
+  });

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import { ResponsiveScreen } from '../../components/responsive-screen';
 import {
-  AppColors,
+  AppThemeColors,
   cardShadow,
   getCategoryMeta,
   heroShadow,
 } from '../../constants/design';
+import { useAppTheme } from '../../context/ThemeContext';
 import { auth } from '../../services/firebaseConfig';
 import { addTransaction } from '../../services/firestoreService';
 
@@ -24,6 +25,9 @@ const CATEGORIES_EXPENSE = ['Comida', 'Transporte', 'Entretenimiento', 'Servicio
 const CATEGORIES_INCOME = ['Salario', 'Freelance', 'Inversiones', 'Regalos', 'Otros'];
 
 export default function AddTransactionScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -79,7 +83,7 @@ export default function AddTransactionScreen() {
 
   return (
     <ResponsiveScreen
-      backgroundColor={AppColors.background}
+      backgroundColor={colors.background}
       edges={['top', 'left', 'right']}
       keyboardAvoiding
     >
@@ -91,7 +95,7 @@ export default function AddTransactionScreen() {
         {/* Cabecera */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
-            <Ionicons name="close" size={20} color={AppColors.text} />
+            <Ionicons name="close" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Nuevo Movimiento</Text>
           <View style={{ width: 38 }} />
@@ -106,7 +110,7 @@ export default function AddTransactionScreen() {
             <Ionicons
               name="arrow-up-circle-outline"
               size={18}
-              color={isExpense ? '#FFFFFF' : AppColors.textSecondary}
+              color={isExpense ? '#FFFFFF' : colors.textSecondary}
             />
             <Text style={[styles.typeButtonText, isExpense && styles.activeButtonText]}>
               Gasto
@@ -120,7 +124,7 @@ export default function AddTransactionScreen() {
             <Ionicons
               name="arrow-down-circle-outline"
               size={18}
-              color={!isExpense ? '#FFFFFF' : AppColors.textSecondary}
+              color={!isExpense ? '#FFFFFF' : colors.textSecondary}
             />
             <Text style={[styles.typeButtonText, !isExpense && styles.activeButtonText]}>
               Ingreso
@@ -133,19 +137,19 @@ export default function AddTransactionScreen() {
           style={[
             styles.amountCard,
             {
-              backgroundColor: isExpense ? AppColors.expenseSoft : AppColors.incomeSoft,
-              borderColor: isExpense ? '#FECACA' : '#A7F3D0',
+              backgroundColor: isExpense ? colors.expenseSoft : colors.incomeSoft,
+              borderColor: isExpense ? colors.expense : colors.income,
             },
           ]}
         >
-          <Text style={[styles.amountHelper, { color: isExpense ? AppColors.expense : AppColors.income }]}>
+          <Text style={[styles.amountHelper, { color: isExpense ? colors.expense : colors.income }]}>
             {isExpense ? 'Monto del gasto' : 'Monto del ingreso'}
           </Text>
           <View style={styles.amountContainer}>
             <Text
               style={[
                 styles.currencySymbol,
-                { color: isExpense ? AppColors.expense : AppColors.income },
+                { color: isExpense ? colors.expense : colors.income },
               ]}
             >
               $
@@ -153,10 +157,10 @@ export default function AddTransactionScreen() {
             <TextInput
               style={[
                 styles.amountInput,
-                { color: isExpense ? AppColors.expense : AppColors.income },
+                { color: isExpense ? colors.expense : colors.income },
               ]}
               placeholder="0.00"
-              placeholderTextColor={isExpense ? '#FCA5A5' : '#6EE7B7'}
+              placeholderTextColor={isExpense ? colors.expense : colors.income}
               keyboardType="numeric"
               value={amount}
               onChangeText={setAmount}
@@ -171,13 +175,13 @@ export default function AddTransactionScreen() {
             <Ionicons
               name="create-outline"
               size={18}
-              color={AppColors.textSecondary}
+              color={colors.textSecondary}
               style={{ marginRight: 10 }}
             />
             <TextInput
               style={styles.input}
               placeholder="Ej. Comida en restaurante, Nómina..."
-              placeholderTextColor={AppColors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={title}
               onChangeText={setTitle}
             />
@@ -233,169 +237,170 @@ export default function AddTransactionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContainer: {
-    padding: 20,
-    paddingTop: 14,
-    paddingBottom: 28,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  closeButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: AppColors.surface,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: AppColors.text,
-  },
-  typeSelector: {
-    flexDirection: 'row',
-    backgroundColor: AppColors.surfaceAlt,
-    borderRadius: 16,
-    padding: 4,
-    marginBottom: 18,
-  },
-  typeButton: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-  },
-  activeExpenseButton: {
-    backgroundColor: AppColors.expense,
-  },
-  activeIncomeButton: {
-    backgroundColor: AppColors.income,
-  },
-  typeButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: AppColors.textSecondary,
-  },
-  activeButtonText: {
-    color: '#FFFFFF',
-  },
-  amountCard: {
-    borderRadius: 22,
-    paddingVertical: 22,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    marginBottom: 18,
-    borderWidth: 1,
-  },
-  amountHelper: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  amountContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  currencySymbol: {
-    fontSize: 38,
-    fontWeight: '800',
-    marginRight: 4,
-  },
-  amountInput: {
-    fontSize: 40,
-    fontWeight: '800',
-    minWidth: 120,
-    textAlign: 'center',
-  },
-  formCard: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 22,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    ...cardShadow,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AppColors.text,
-    marginBottom: 8,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: AppColors.background,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 50,
-    marginBottom: 18,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: AppColors.text,
-  },
-  categoriesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    backgroundColor: AppColors.background,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  activeCategoryChip: {
-    backgroundColor: AppColors.primary,
-    borderColor: AppColors.primary,
-  },
-  categoryChipText: {
-    fontSize: 13,
-    color: AppColors.text,
-    fontWeight: '600',
-  },
-  activeCategoryChipText: {
-    color: '#FFFFFF',
-  },
-  saveButton: {
-    backgroundColor: AppColors.primary,
-    borderRadius: 16,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    ...heroShadow,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-});
+const createStyles = (colors: AppThemeColors) =>
+  StyleSheet.create({
+    scrollContainer: {
+      padding: 20,
+      paddingTop: 14,
+      paddingBottom: 28,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    closeButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    typeSelector: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 16,
+      padding: 4,
+      marginBottom: 18,
+    },
+    typeButton: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 6,
+      paddingVertical: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+    },
+    activeExpenseButton: {
+      backgroundColor: colors.expense,
+    },
+    activeIncomeButton: {
+      backgroundColor: colors.income,
+    },
+    typeButtonText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    activeButtonText: {
+      color: '#FFFFFF',
+    },
+    amountCard: {
+      borderRadius: 22,
+      paddingVertical: 22,
+      paddingHorizontal: 20,
+      alignItems: 'center',
+      marginBottom: 18,
+      borderWidth: 1,
+    },
+    amountHelper: {
+      fontSize: 12,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: 6,
+    },
+    amountContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    currencySymbol: {
+      fontSize: 38,
+      fontWeight: '800',
+      marginRight: 4,
+    },
+    amountInput: {
+      fontSize: 40,
+      fontWeight: '800',
+      minWidth: 120,
+      textAlign: 'center',
+    },
+    formCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      padding: 18,
+      marginBottom: 22,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...cardShadow,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 8,
+    },
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      height: 50,
+      marginBottom: 18,
+    },
+    input: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.text,
+    },
+    categoriesGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    categoryChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      backgroundColor: colors.background,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    activeCategoryChip: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    categoryChipText: {
+      fontSize: 13,
+      color: colors.text,
+      fontWeight: '600',
+    },
+    activeCategoryChipText: {
+      color: '#FFFFFF',
+    },
+    saveButton: {
+      backgroundColor: colors.primary,
+      borderRadius: 16,
+      paddingVertical: 16,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 8,
+      ...heroShadow,
+    },
+    disabledButton: {
+      opacity: 0.6,
+    },
+    saveButtonText: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+  });

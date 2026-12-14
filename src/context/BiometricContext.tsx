@@ -1,4 +1,4 @@
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import React, {
   createContext,
   useCallback,
@@ -24,7 +24,12 @@ interface BiometricContextValue {
   capabilities: BiometricCapabilities;
   isAuthenticating: boolean;
   unlockWithBiometrics: () => Promise<boolean>;
+  lockApp: () => void;
   toggleBiometricLock: (enable: boolean) => Promise<{ ok: boolean; message?: string }>;
+  enableBiometricsForCurrentUser: (
+    skipPrompt?: boolean
+  ) => Promise<{ ok: boolean; message?: string }>;
+  setEnableBiometricsAfterLogin: (enable: boolean) => void;
   signOutFromLock: () => Promise<void>;
   refreshCapabilities: () => Promise<void>;
 }
@@ -42,22 +47,35 @@ const BiometricContext = createContext<BiometricContextValue>({
   capabilities: DEFAULT_CAPABILITIES,
   isAuthenticating: false,
   unlockWithBiometrics: async () => false,
+  lockApp: () => {},
   toggleBiometricLock: async () => ({ ok: false }),
+  enableBiometricsForCurrentUser: async () => ({ ok: false }),
+  setEnableBiometricsAfterLogin: () => {},
   signOutFromLock: async () => {},
   refreshCapabilities: async () => {},
 });
 
 export function BiometricProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(auth.currentUser);
   const [biometricEnabled, setBiometricEnabledState] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [capabilities, setCapabilities] =
     useState<BiometricCapabilities>(DEFAULT_CAPABILITIES);
 
-  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const appStateRef = useRef<AppStateStatus>(
+    (AppState.currentState as AppStateStatus | null | undefined) ?? 'active'
+  );
   const authInProgressRef = useRef(false);
-  const hasJustLoggedInRef = useRef(false);
+  // True once Firebase emits an unauthenticated state (user is on Login/Register).
+  // If the very first emission already has a user, it is a cold launch / phone restart
+  // restoring a persisted session, so biometric lock must engage immediately.
+  const sawSignedOutRef = useRef(false);
+  const previousUidRef = useRef<string | null>(auth.currentUser?.uid ?? null);
+  const enableAfterLoginRef = useRef(false);
+
+  const setEnableBiometricsAfterLogin = useCallback((enable: boolean) => {
+    enableAfterLoginRef.current = enable;
+  }, []);
 
   const refreshCapabilities = useCallback(async () => {
     const caps = await getBiometricCapabilities();
@@ -65,52 +83,59 @@ export function BiometricProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshCapabilities();
-  }, [refreshCapabilities]);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      const previousUid = user?.uid ?? null;
-      setUser(nextUser);
-
-      if (!nextUser) {
-        setBiometricEnabledState(false);
-        setIsLocked(false);
-        hasJustLoggedInRef.current = false;
-        return;
-      }
-
-      const enabled = await isBiometricEnabled(nextUser.uid);
-      setBiometricEnabledState(enabled);
-
-      // Si el usuario ya tenía sesión al abrir la app (no acaba de loguearse desde null en esta sesión), bloquear
-      if (enabled && previousUid === null && !hasJustLoggedInRef.current && Platform.OS !== 'web') {
-        setIsLocked(false);
-      }
-      hasJustLoggedInRef.current = true;
-    });
-
-    return unsubscribe;
-  }, [user?.uid]);
-
-  // Cargar preferencia inicial si ya hay usuario autenticado al montar
-  useEffect(() => {
     let mounted = true;
-    (async () => {
-      const current = auth.currentUser;
-      if (!current) return;
-      const enabled = await isBiometricEnabled(current.uid);
-      if (mounted && enabled && Platform.OS !== 'web') {
-        setBiometricEnabledState(true);
-        setIsLocked(true);
+    void getBiometricCapabilities().then((caps) => {
+      if (mounted) {
+        setCapabilities(caps);
       }
-    })();
+    });
     return () => {
       mounted = false;
     };
   }, []);
 
-  // Bloquear al volver desde segundo plano (background -> active)
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      const previousUid = previousUidRef.current;
+      previousUidRef.current = nextUser?.uid ?? null;
+
+      if (!nextUser) {
+        sawSignedOutRef.current = true;
+        setBiometricEnabledState(false);
+        setIsLocked(false);
+        return;
+      }
+
+      let enabled = await isBiometricEnabled(nextUser.uid);
+
+      if (!enabled && enableAfterLoginRef.current && Platform.OS !== 'web') {
+        enableAfterLoginRef.current = false;
+        const caps = await getBiometricCapabilities();
+        if (caps.isSupported) {
+          await persistBiometricEnabled(nextUser.uid, true);
+          enabled = true;
+        }
+      } else if (enableAfterLoginRef.current) {
+        enableAfterLoginRef.current = false;
+      }
+
+      setBiometricEnabledState(enabled);
+
+      const isColdSessionRestore =
+        previousUid === null && !sawSignedOutRef.current;
+
+      // Solicita biometría al abrir la app tras apagar el móvil o cerrarla por completo.
+      if (enabled && Platform.OS !== 'web' && isColdSessionRestore) {
+        setIsLocked(true);
+      }
+
+      sawSignedOutRef.current = false;
+    });
+
+    return unsubscribe;
+  }, []);
+
+  // Bloquear al volver desde segundo plano (background -> active) o tras apagar pantalla
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
@@ -130,6 +155,11 @@ export function BiometricProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => subscription.remove();
+  }, [biometricEnabled]);
+
+  const lockApp = useCallback(() => {
+    if (Platform.OS === 'web' || !auth.currentUser || !biometricEnabled) return;
+    setIsLocked(true);
   }, [biometricEnabled]);
 
   const unlockWithBiometrics = useCallback(async () => {
@@ -216,6 +246,23 @@ export function BiometricProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const enableBiometricsForCurrentUser = useCallback(
+    async (skipPrompt = false): Promise<{ ok: boolean; message?: string }> => {
+      if (skipPrompt) {
+        const current = auth.currentUser;
+        if (!current || Platform.OS === 'web') return { ok: false };
+        const caps = await getBiometricCapabilities();
+        setCapabilities(caps);
+        if (!caps.isSupported) return { ok: false };
+        await persistBiometricEnabled(current.uid, true);
+        setBiometricEnabledState(true);
+        return { ok: true };
+      }
+      return toggleBiometricLock(true);
+    },
+    [toggleBiometricLock]
+  );
+
   const signOutFromLock = useCallback(async () => {
     setIsLocked(false);
     await signOut(auth);
@@ -228,7 +275,10 @@ export function BiometricProvider({ children }: { children: React.ReactNode }) {
       capabilities,
       isAuthenticating,
       unlockWithBiometrics,
+      lockApp,
       toggleBiometricLock,
+      enableBiometricsForCurrentUser,
+      setEnableBiometricsAfterLogin,
       signOutFromLock,
       refreshCapabilities,
     }),
@@ -238,7 +288,10 @@ export function BiometricProvider({ children }: { children: React.ReactNode }) {
       capabilities,
       isAuthenticating,
       unlockWithBiometrics,
+      lockApp,
       toggleBiometricLock,
+      enableBiometricsForCurrentUser,
+      setEnableBiometricsAfterLogin,
       signOutFromLock,
       refreshCapabilities,
     ]
